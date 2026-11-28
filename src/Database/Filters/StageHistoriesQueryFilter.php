@@ -52,7 +52,7 @@ class StageHistoriesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowItem
     public function flow_item_id($value)
     {
-        return $this->flowItem($value);
+        return $this->flowItemId($value);
     }
     
     public function flowPipelineId($value)
@@ -67,12 +67,12 @@ class StageHistoriesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowPipeline
     public function flow_pipeline_id($value)
     {
-        return $this->flowPipeline($value);
+        return $this->flowPipelineId($value);
     }
     
     public function fromStageId($value)
     {
-            $fromStage = \NextDeveloper\\Database\Models\FromStages::where('uuid', $value)->first();
+            $fromStage = \NextDeveloper\Flow\Database\Models\Stages::where('uuid', $value)->first();
 
         if($fromStage) {
             return $this->builder->where('from_stage_id', '=', $fromStage->id);
@@ -82,12 +82,12 @@ class StageHistoriesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of fromStage
     public function from_stage_id($value)
     {
-        return $this->fromStage($value);
+        return $this->fromStageId($value);
     }
     
     public function toStageId($value)
     {
-            $toStage = \NextDeveloper\\Database\Models\ToStages::where('uuid', $value)->first();
+            $toStage = \NextDeveloper\Flow\Database\Models\Stages::where('uuid', $value)->first();
 
         if($toStage) {
             return $this->builder->where('to_stage_id', '=', $toStage->id);
@@ -97,7 +97,7 @@ class StageHistoriesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of toStage
     public function to_stage_id($value)
     {
-        return $this->toStage($value);
+        return $this->toStageId($value);
     }
     
     public function movedByIamUserId($value)
@@ -112,7 +112,7 @@ class StageHistoriesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of movedByIamUser
     public function moved_by_iam_user_id($value)
     {
-        return $this->movedByIamUser($value);
+        return $this->movedByIamUserId($value);
     }
     
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE

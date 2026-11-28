@@ -267,7 +267,7 @@ class StagesPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowPipeline
     public function flow_pipeline_id($value)
     {
-        return $this->flowPipeline($value);
+        return $this->flowPipelineId($value);
     }
 
     public function pipelineIamAccountId($value)
@@ -282,7 +282,7 @@ class StagesPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of pipelineIamAccount
     public function pipeline_iam_account_id($value)
     {
-        return $this->pipelineIamAccount($value);
+        return $this->pipelineIamAccountId($value);
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE

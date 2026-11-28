@@ -107,7 +107,7 @@ class StageHistoryPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowItem
     public function flow_item_id($value)
     {
-        return $this->flowItem($value);
+        return $this->flowItemId($value);
     }
 
     public function flowPipelineId($value)
@@ -122,7 +122,7 @@ class StageHistoryPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowPipeline
     public function flow_pipeline_id($value)
     {
-        return $this->flowPipeline($value);
+        return $this->flowPipelineId($value);
     }
 
     public function fromStageId($value)
@@ -137,7 +137,7 @@ class StageHistoryPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of fromStage
     public function from_stage_id($value)
     {
-        return $this->fromStage($value);
+        return $this->fromStageId($value);
     }
 
     public function toStageId($value)
@@ -152,7 +152,7 @@ class StageHistoryPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of toStage
     public function to_stage_id($value)
     {
-        return $this->toStage($value);
+        return $this->toStageId($value);
     }
 
     public function movedByIamUserId($value)
@@ -167,7 +167,7 @@ class StageHistoryPerspectiveQueryFilter extends AbstractQueryFilter
         //  This is an alias function of movedByIamUser
     public function moved_by_iam_user_id($value)
     {
-        return $this->movedByIamUser($value);
+        return $this->movedByIamUserId($value);
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE

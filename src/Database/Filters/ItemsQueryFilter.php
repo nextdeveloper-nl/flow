@@ -143,7 +143,7 @@ class ItemsQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowPipeline
     public function flow_pipeline_id($value)
     {
-        return $this->flowPipeline($value);
+        return $this->flowPipelineId($value);
     }
 
     public function flowStageId($value)
@@ -158,7 +158,7 @@ class ItemsQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowStage
     public function flow_stage_id($value)
     {
-        return $this->flowStage($value);
+        return $this->flowStageId($value);
     }
 
     public function iamAccountId($value)

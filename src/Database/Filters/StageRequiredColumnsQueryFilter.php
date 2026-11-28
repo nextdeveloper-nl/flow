@@ -30,7 +30,7 @@ class StageRequiredColumnsQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowStage
     public function flow_stage_id($value)
     {
-        return $this->flowStage($value);
+        return $this->flowStageId($value);
     }
 
     public function flowColumnId($value)
@@ -45,7 +45,7 @@ class StageRequiredColumnsQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowColumn
     public function flow_column_id($value)
     {
-        return $this->flowColumn($value);
+        return $this->flowColumnId($value);
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE
