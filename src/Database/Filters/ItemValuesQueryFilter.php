@@ -80,7 +80,7 @@ class ItemValuesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowItem
     public function flow_item_id($value)
     {
-        return $this->flowItem($value);
+        return $this->flowItemId($value);
     }
 
     public function flowColumnId($value)
@@ -95,7 +95,7 @@ class ItemValuesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowColumn
     public function flow_column_id($value)
     {
-        return $this->flowColumn($value);
+        return $this->flowColumnId($value);
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE

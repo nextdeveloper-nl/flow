@@ -52,7 +52,7 @@ class ItemWatchersQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowItem
     public function flow_item_id($value)
     {
-        return $this->flowItem($value);
+        return $this->flowItemId($value);
     }
 
     public function iamUserId($value)

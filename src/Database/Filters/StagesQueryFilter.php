@@ -188,7 +188,7 @@ class StagesQueryFilter extends AbstractQueryFilter
         //  This is an alias function of flowPipeline
     public function flow_pipeline_id($value)
     {
-        return $this->flowPipeline($value);
+        return $this->flowPipelineId($value);
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE
