@@ -32,12 +32,13 @@ class ItemAssignmentService
      * @param int|null    $currentObjectOwnerId iam_user_id the linked object already has, if any. A team
      *                                          member who already owns the object keeps it (no reshuffle).
      */
-    public static function resolveAssignee(int $pipelineId, ?int $currentObjectOwnerId = null): ?int
+    public static function resolveAssignee(int $pipelineId, int $accountId, ?int $currentObjectOwnerId = null): ?int
     {
         // Unscoped: the user creating the card may not be allowed to read the pipeline's assignment columns.
         $pipeline = Pipelines::withoutGlobalScopes()->where('id', $pipelineId)->first();
 
-        if (!$pipeline) {
+        // Security: only pipelines of the caller's own account drive an assignment, never another tenant's.
+        if (!$pipeline || (int) $pipeline->iam_account_id !== $accountId) {
             return null;
         }
 
@@ -96,7 +97,7 @@ class ItemAssignmentService
      * for opportunities, so only changing the item would leave the two out of sync.
      * Objects that have no per-person owner (accounts, tickets...) are left alone.
      */
-    public static function assignObject(?string $objectType, ?int $objectId, int $assigneeId): void
+    public static function assignObject(?string $objectType, ?int $objectId, int $assigneeId, int $accountId): void
     {
         $class = self::OWNED_OBJECTS[$objectType] ?? null;
 
@@ -104,9 +105,17 @@ class ItemAssignmentService
             return;
         }
 
+        // Security: the caller must be able to see the object through the normal scopes (AuthorizationScope),
+        // so a restricted user can not re-own a record of the same account they have no access to.
+        if (!$class::where('id', $objectId)->exists()) {
+            return;
+        }
+
         $object = $class::withoutGlobalScopes()->where('id', $objectId)->first();
 
-        if (!$object || (int) $object->iam_user_id === $assigneeId) {
+        // Security: the privileged write below only happens on an object of the caller's own account.
+        // object_id can arrive as a raw integer (not resolved through a scoped uuid lookup), so check here.
+        if (!$object || (int) $object->iam_account_id !== $accountId || (int) $object->iam_user_id === $assigneeId) {
             return;
         }
 
@@ -122,7 +131,7 @@ class ItemAssignmentService
     /**
      * Owner (iam_user_id) of the object behind a card, for objects that have one.
      */
-    public static function objectOwnerId(?string $objectType, ?int $objectId): ?int
+    public static function objectOwnerId(?string $objectType, ?int $objectId, int $accountId): ?int
     {
         $class = self::OWNED_OBJECTS[$objectType] ?? null;
 
@@ -130,7 +139,11 @@ class ItemAssignmentService
             return null;
         }
 
-        $owner = $class::withoutGlobalScopes()->where('id', $objectId)->value('iam_user_id');
+        // Only objects the caller can see (normal scopes) and of the caller's account: another tenant's or
+        // an invisible record's owner must not influence the rotation.
+        $owner = $class::where('id', $objectId)
+            ->where('iam_account_id', $accountId)
+            ->value('iam_user_id');
 
         return $owner ? (int) $owner : null;
     }
