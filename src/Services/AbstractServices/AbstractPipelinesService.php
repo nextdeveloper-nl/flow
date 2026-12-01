@@ -206,6 +206,13 @@ class AbstractPipelinesService
                 $data['responsible_iam_user_id']
             );
         }
+        // CRM sales team: uuid to id (cross-module reference).
+        if (array_key_exists('crm_sales_team_id', $data)) {
+            $data['crm_sales_team_id'] = DatabaseHelper::uuidToId(
+                '\NextDeveloper\CRM\Database\Models\SalesTeams',
+                $data['crm_sales_team_id']
+            );
+        }
 
         if(!array_key_exists('iam_user_id', $data)) {
             $data['iam_user_id']    = UserHelper::me()->id;
@@ -272,6 +279,13 @@ class AbstractPipelinesService
             $data['responsible_iam_user_id'] = DatabaseHelper::uuidToId(
                 '\NextDeveloper\IAM\Database\Models\Users',
                 $data['responsible_iam_user_id']
+            );
+        }
+        // CRM sales team: uuid to id (cross-module reference).
+        if (array_key_exists('crm_sales_team_id', $data)) {
+            $data['crm_sales_team_id'] = DatabaseHelper::uuidToId(
+                '\NextDeveloper\CRM\Database\Models\SalesTeams',
+                $data['crm_sales_team_id']
             );
         }
 

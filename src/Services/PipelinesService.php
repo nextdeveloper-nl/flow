@@ -11,6 +11,7 @@ use NextDeveloper\Commons\Helpers\DatabaseHelper;
 use NextDeveloper\Commons\Database\GlobalScopes\LimitScope;
 use NextDeveloper\CRM\Database\Models\AccountsPerspective;
 use NextDeveloper\CRM\Database\Models\OpportunitiesPerspective;
+use NextDeveloper\CRM\Database\Models\SalesTeams;
 use NextDeveloper\CRM\Database\Models\Tasks;
 use NextDeveloper\IAM\Database\Models\AccountUsers;
 use NextDeveloper\IAM\Database\Models\Users;
@@ -398,6 +399,15 @@ class PipelinesService extends AbstractPipelinesService
             $data['responsible_iam_user_id'] = self::resolveResponsible($data['responsible_iam_user_id'], $accountId);
         }
 
+        // The sales team must belong to the pipeline's account (round-robin assignment of its items).
+        if (!empty($data['crm_sales_team_id'])) {
+            $accountId = array_key_exists('iam_account_id', $data)
+                ? DatabaseHelper::uuidToId('\NextDeveloper\IAM\Database\Models\Accounts', $data['iam_account_id'])
+                : UserHelper::currentAccount()->id;
+
+            self::assertTeamInAccount($data['crm_sales_team_id'], $accountId);
+        }
+
         return parent::create($data);
     }
 
@@ -418,6 +428,20 @@ class PipelinesService extends AbstractPipelinesService
                 : null;
         }
 
+        // The sales team must belong to the pipeline's own account; null clears it.
+        if (!empty($data['crm_sales_team_id'])) {
+            $pipeline = Pipelines::where('uuid', $id)->first();
+
+            if ($pipeline) {
+                self::assertTeamInAccount($data['crm_sales_team_id'], $pipeline->iam_account_id);
+            }
+        }
+
+        // A new team starts a new rotation: forget where the old one stopped.
+        if (array_key_exists('crm_sales_team_id', $data)) {
+            $data['last_assigned_iam_user_id'] = null;
+        }
+
         $model = parent::update($id, $data);
 
         self::invalidateBoard($model->uuid);
@@ -435,6 +459,22 @@ class PipelinesService extends AbstractPipelinesService
         self::invalidateBoard($id);
 
         return $result;
+    }
+
+    /**
+     * Throws unless the CRM sales team (uuid) is a live team of the given account.
+     * Same message for an unknown team and one of another tenant, so it does not reveal which teams exist.
+     *
+     * @throws NotAllowedException
+     */
+    private static function assertTeamInAccount(string|int $team, ?int $accountId): void
+    {
+        $query = SalesTeams::withoutGlobalScopes()->whereNull('deleted_at')->where('iam_account_id', $accountId);
+        $query = is_int($team) ? $query->where('id', $team) : $query->where('uuid', $team);
+
+        if (!$accountId || !$query->exists()) {
+            throw new NotAllowedException('The sales team must belong to this pipeline\'s account.');
+        }
     }
 
     /**

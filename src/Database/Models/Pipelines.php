@@ -31,6 +31,8 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property integer $iam_account_id
  * @property integer $iam_user_id
  * @property integer $responsible_iam_user_id
+ * @property integer $crm_sales_team_id
+ * @property integer $last_assigned_iam_user_id
  * @property \Carbon\Carbon $created_at
  * @property \Carbon\Carbon $updated_at
  * @property \Carbon\Carbon $deleted_at
@@ -62,6 +64,9 @@ class Pipelines extends Model
             'iam_account_id',
             'iam_user_id',
             'responsible_iam_user_id',
+            // Sales team the pipeline's items are round-robined across, and the rotation cursor.
+            'crm_sales_team_id',
+            'last_assigned_iam_user_id',
     ];
 
     /**
@@ -93,6 +98,8 @@ class Pipelines extends Model
     'is_system' => 'boolean',
     'is_active' => 'boolean',
     'kind' => 'string',
+    'crm_sales_team_id' => 'integer',
+    'last_assigned_iam_user_id' => 'integer',
     'created_at' => 'datetime',
     'updated_at' => 'datetime',
     'deleted_at' => 'datetime',
