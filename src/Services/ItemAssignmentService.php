@@ -105,6 +105,12 @@ class ItemAssignmentService
             return;
         }
 
+        // Security: the caller must be able to see the object through the normal scopes (AuthorizationScope),
+        // so a restricted user can not re-own a record of the same account they have no access to.
+        if (!$class::where('id', $objectId)->exists()) {
+            return;
+        }
+
         $object = $class::withoutGlobalScopes()->where('id', $objectId)->first();
 
         // Security: the privileged write below only happens on an object of the caller's own account.
@@ -133,9 +139,9 @@ class ItemAssignmentService
             return null;
         }
 
-        // Only objects of the caller's account: another tenant's owner must not influence the rotation.
-        $owner = $class::withoutGlobalScopes()
-            ->where('id', $objectId)
+        // Only objects the caller can see (normal scopes) and of the caller's account: another tenant's or
+        // an invisible record's owner must not influence the rotation.
+        $owner = $class::where('id', $objectId)
             ->where('iam_account_id', $accountId)
             ->value('iam_user_id');
 
