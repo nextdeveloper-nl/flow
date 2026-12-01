@@ -66,9 +66,11 @@ class ItemsService extends AbstractItemsService
         $assigneeId = null;
         if (empty($data['iam_user_id']) && !empty($data['flow_pipeline_id'])) {
             $pipelineId = DatabaseHelper::uuidToId('\NextDeveloper\Flow\Database\Models\Pipelines', $data['flow_pipeline_id']);
-            $objectOwnerId = ItemAssignmentService::objectOwnerId($data['object_type'] ?? null, $data['object_id'] ?? null);
+            // Everything below is checked against the caller's current account (cross-tenant guard).
+            $accountId = (int) UserHelper::currentAccount()->id;
+            $objectOwnerId = ItemAssignmentService::objectOwnerId($data['object_type'] ?? null, $data['object_id'] ?? null, $accountId);
 
-            $assigneeId = $pipelineId ? ItemAssignmentService::resolveAssignee((int) $pipelineId, $objectOwnerId) : null;
+            $assigneeId = $pipelineId ? ItemAssignmentService::resolveAssignee((int) $pipelineId, $accountId, $objectOwnerId) : null;
 
             if ($assigneeId) {
                 $data['iam_user_id'] = Users::withoutGlobalScopes()->where('id', $assigneeId)->value('uuid');
@@ -85,7 +87,7 @@ class ItemsService extends AbstractItemsService
 
         // The linked CRM object follows the assignee (opportunity / task owner), see ItemAssignmentService.
         if ($assigneeId) {
-            ItemAssignmentService::assignObject($item->object_type, $item->object_id, $assigneeId);
+            ItemAssignmentService::assignObject($item->object_type, $item->object_id, $assigneeId, (int) UserHelper::currentAccount()->id);
         }
 
         $stage = Stages::withoutGlobalScopes()->where('id', $item->flow_stage_id)->first();
