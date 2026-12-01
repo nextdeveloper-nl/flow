@@ -23,6 +23,8 @@ class PipelinesCreateRequest extends AbstractFormRequest
         'kind' => 'sometimes|string|in:sales,marketing,project,custom',
         // Must be a member of the pipeline's account; PipelinesService checks that (leo4#1399).
         'responsible_iam_user_id' => 'nullable|uuid',
+        // CRM sales team the pipeline's items are round-robined across; PipelinesService checks the account.
+        'crm_sales_team_id' => 'nullable|uuid',
         ];
     }
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE

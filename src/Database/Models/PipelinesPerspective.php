@@ -38,6 +38,7 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property integer $lost_item_count
  * @property integer $responsible_iam_user_id
  * @property string $responsible_name
+ * @property integer $crm_sales_team_id
  */
 class PipelinesPerspective extends Model
 {
@@ -73,6 +74,7 @@ class PipelinesPerspective extends Model
             'lost_item_count',
             'responsible_iam_user_id',
             'responsible_name',
+            'crm_sales_team_id',
     ];
 
     /**
@@ -115,6 +117,7 @@ class PipelinesPerspective extends Model
     'lost_item_count' => 'integer',
     'responsible_iam_user_id' => 'integer',
     'responsible_name' => 'string',
+    'crm_sales_team_id' => 'integer',
     ];
 
     /**

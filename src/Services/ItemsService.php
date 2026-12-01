@@ -26,6 +26,8 @@ use NextDeveloper\Flow\Database\Models\StageRequiredColumns;
 use NextDeveloper\Flow\Database\Models\Stages;
 use NextDeveloper\Flow\Jobs\TriggerSlaBreachAutomationJob;
 use NextDeveloper\Flow\Services\AbstractServices\AbstractItemsService;
+use NextDeveloper\Commons\Helpers\DatabaseHelper;
+use NextDeveloper\IAM\Database\Models\Users;
 use NextDeveloper\IAM\Helpers\UserHelper;
 
 /**
@@ -59,6 +61,20 @@ class ItemsService extends AbstractItemsService
             $data['title'] = trim($data['title']);
         }
 
+        // Auto assignment: when the caller did not name an owner, the pipeline decides (sales team round-robin,
+        // else its responsible person). An explicit iam_user_id (importers, campaign jobs) is never overridden.
+        $assigneeId = null;
+        if (empty($data['iam_user_id']) && !empty($data['flow_pipeline_id'])) {
+            $pipelineId = DatabaseHelper::uuidToId('\NextDeveloper\Flow\Database\Models\Pipelines', $data['flow_pipeline_id']);
+            $objectOwnerId = ItemAssignmentService::objectOwnerId($data['object_type'] ?? null, $data['object_id'] ?? null);
+
+            $assigneeId = $pipelineId ? ItemAssignmentService::resolveAssignee((int) $pipelineId, $objectOwnerId) : null;
+
+            if ($assigneeId) {
+                $data['iam_user_id'] = Users::withoutGlobalScopes()->where('id', $assigneeId)->value('uuid');
+            }
+        }
+
         $item = DB::transaction(function () use ($data, $values) {
             $item = parent::create($data);
 
@@ -66,6 +82,11 @@ class ItemsService extends AbstractItemsService
 
             return $item;
         });
+
+        // The linked CRM object follows the assignee (opportunity / task owner), see ItemAssignmentService.
+        if ($assigneeId) {
+            ItemAssignmentService::assignObject($item->object_type, $item->object_id, $assigneeId);
+        }
 
         $stage = Stages::withoutGlobalScopes()->where('id', $item->flow_stage_id)->first();
 

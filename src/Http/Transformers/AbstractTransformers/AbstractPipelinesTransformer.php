@@ -61,6 +61,11 @@ class AbstractPipelinesTransformer extends AbstractTransformer
             ? \NextDeveloper\IAM\Database\Models\Users::withoutGlobalScopes()->where('id', $model->responsible_iam_user_id)->first()
             : null;
 
+        // Unscoped: the team belongs to the pipeline's account, not necessarily the viewer's perspective.
+        $salesTeam = $model->crm_sales_team_id
+            ? \NextDeveloper\CRM\Database\Models\SalesTeams::withoutGlobalScopes()->where('id', $model->crm_sales_team_id)->first()
+            : null;
+
         return $this->buildPayload(
             [
             'id'  =>  $model->uuid,
@@ -75,6 +80,7 @@ class AbstractPipelinesTransformer extends AbstractTransformer
             'iam_account_id'  =>  $iamAccountId ? $iamAccountId->uuid : null,
             'iam_user_id'  =>  $iamUserId ? $iamUserId->uuid : null,
             'responsible_iam_user_id'  =>  $responsibleIamUserId ? $responsibleIamUserId->uuid : null,
+            'crm_sales_team_id'  =>  $salesTeam ? $salesTeam->uuid : null,
             'created_at'  =>  $model->created_at,
             'updated_at'  =>  $model->updated_at,
             'deleted_at'  =>  $model->deleted_at,

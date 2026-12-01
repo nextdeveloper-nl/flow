@@ -61,6 +61,11 @@ class AbstractPipelinesPerspectiveTransformer extends AbstractTransformer
             ? \NextDeveloper\IAM\Database\Models\Users::withoutGlobalScopes()->where('id', $model->responsible_iam_user_id)->first()
             : null;
 
+        // Unscoped: the team belongs to the pipeline's account, not necessarily the viewer's perspective.
+        $salesTeam = $model->crm_sales_team_id
+            ? \NextDeveloper\CRM\Database\Models\SalesTeams::withoutGlobalScopes()->where('id', $model->crm_sales_team_id)->first()
+            : null;
+
         return $this->buildPayload(
             [
             'id'  =>  $model->uuid,
@@ -85,6 +90,7 @@ class AbstractPipelinesPerspectiveTransformer extends AbstractTransformer
             'won_item_count'  =>  $model->won_item_count,
             'lost_item_count'  =>  $model->lost_item_count,
             'responsible_iam_user_id'  =>  $responsibleIamUserId ? $responsibleIamUserId->uuid : null,
+            'crm_sales_team_id'  =>  $salesTeam ? $salesTeam->uuid : null,
             'responsible_name'  =>  $model->responsible_name,
             ]
         );

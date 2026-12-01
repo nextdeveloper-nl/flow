@@ -25,7 +25,8 @@ SELECT fp.id,
     camp.uuid AS campaign_id,
     camp.campaign_type,
     fp.responsible_iam_user_id,
-    ru.fullname AS responsible_name
+    ru.fullname AS responsible_name,
+    fp.crm_sales_team_id
    FROM flow_pipelines fp
      LEFT JOIN ( SELECT flow_stages.flow_pipeline_id,
             count(*) AS stage_count

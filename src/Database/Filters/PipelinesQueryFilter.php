@@ -189,6 +189,19 @@ class PipelinesQueryFilter extends AbstractQueryFilter
         return $this->builder->whereRaw('1 = 0');
     }
 
+    // Filter by CRM sales team uuid (the pipeline's items are round-robined across it).
+    public function crmSalesTeamId($value)
+    {
+        $team = \NextDeveloper\CRM\Database\Models\SalesTeams::withoutGlobalScopes()->where('uuid', $value)->first();
+
+        if($team) {
+            return $this->builder->where('crm_sales_team_id', '=', $team->id);
+        }
+
+        // An unknown team has no pipelines, rather than dropping the filter.
+        return $this->builder->whereRaw('1 = 0');
+    }
+
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE
 
 

@@ -15,6 +15,8 @@ CREATE TABLE flow_pipelines (
     iam_account_id  bigint,
     iam_user_id     bigint, -- Creator. flow-user's update/delete policy treats this as the owner.
     responsible_iam_user_id bigint, -- The person responsible for the pipeline (a member of iam_account_id). leo4#1399.
+    crm_sales_team_id bigint, -- crm_sales_teams.id: new items are assigned round-robin to this team's members.
+    last_assigned_iam_user_id bigint, -- Round-robin cursor (iam_users.id of the last assignee).
     created_at      timestamp with time zone NOT NULL DEFAULT now(),
     updated_at      timestamp with time zone NOT NULL DEFAULT now(),
     deleted_at      timestamp with time zone,
@@ -29,3 +31,4 @@ CREATE INDEX idx_flow_pipelines_object_type ON public.flow_pipelines USING btree
 CREATE INDEX idx_flow_pipelines_object_id ON public.flow_pipelines USING btree (object_id);
 CREATE INDEX idx_flow_pipelines_kind ON public.flow_pipelines USING btree (kind);
 CREATE INDEX idx_flow_pipelines_responsible ON public.flow_pipelines USING btree (responsible_iam_user_id);
+CREATE INDEX idx_flow_pipelines_sales_team ON public.flow_pipelines USING btree (crm_sales_team_id);
