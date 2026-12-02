@@ -14,6 +14,9 @@ Route::prefix('pipelines')->group(
         // Project pipelines: create a task and its card together (must stay above the wildcard routes below).
         Route::post('/{flow_pipelines}/tasks', 'Pipelines\PipelinesController@createTask');
 
+        // Copy the pipeline with its stages, columns, automations and campaigns (panel-v6.2#364).
+        Route::post('/{flow_pipelines}/clone', 'Pipelines\PipelinesController@clonePipeline');
+
         // Project pipelines: tasks with schedules, subtasks and links for the Gantt view (leo4#1245).
         Route::get('/{flow_pipelines}/gantt', 'Pipelines\PipelinesController@gantt');
 
