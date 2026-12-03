@@ -8,6 +8,7 @@ use NextDeveloper\Commons\Http\Response\ResponsableFactory;
 use NextDeveloper\Flow\Http\Requests\Pipelines\PipelinesUpdateRequest;
 use NextDeveloper\Flow\Http\Requests\Pipelines\PipelinesFromTemplateRequest;
 use NextDeveloper\Flow\Http\Requests\Pipelines\PipelinesCreateTaskRequest;
+use NextDeveloper\Flow\Http\Requests\Pipelines\PipelinesCloneRequest;
 use NextDeveloper\Flow\Services\ItemsService;
 use NextDeveloper\Flow\Database\Filters\PipelinesQueryFilter;
 use NextDeveloper\Flow\Database\Models\Pipelines;
@@ -219,6 +220,21 @@ class PipelinesController extends AbstractController
         $item = ItemsService::createTaskItem($pipelinesId, $request->validated());
 
         return ResponsableFactory::makeResponse($this, $item);
+    }
+
+    /**
+     * Clones the pipeline into a new one of the current account (panel-v6.2#364).
+     * Body: name, include_automations?, include_campaigns? (both default to true).
+     *
+     * @param  PipelinesCloneRequest $request
+     * @param  string $pipelinesId
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function clonePipeline(PipelinesCloneRequest $request, $pipelinesId)
+    {
+        $model = PipelinesService::clonePipeline($pipelinesId, $request->validated());
+
+        return ResponsableFactory::makeResponse($this, $model);
     }
 
     /**

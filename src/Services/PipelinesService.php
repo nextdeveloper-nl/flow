@@ -26,6 +26,11 @@ use NextDeveloper\Flow\Database\Models\StageRequiredColumns;
 use NextDeveloper\Flow\Database\Models\Automations;
 use NextDeveloper\IAM\Helpers\UserHelper;
 use NextDeveloper\Commons\Exceptions\NotAllowedException;
+use Illuminate\Support\Arr;
+use NextDeveloper\Commons\Database\Models\Pushers;
+use NextDeveloper\CRM\Database\Models\Campaigns;
+use NextDeveloper\Flow\Helpers\PipelineCloneMap;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * This class is responsible from managing the data for Pipelines
@@ -832,6 +837,298 @@ class PipelinesService extends AbstractPipelinesService
         }
 
         return $uuids;
+    }
+
+    /**
+     * Clones a pipeline of the current account into a new pipeline (panel-v6.2#364), in one transaction.
+     *
+     * Copies the pipeline settings, stages, columns and stage required columns, and optionally the
+     * automations and the campaigns, remapping every stage and column id to the copy. Items, values,
+     * history and watchers are not copied. Cloned automations are inactive and cloned campaigns are
+     * drafts without dates, so nothing runs or sends until the user enables it.
+     *
+     * Pushers are shared, except a pusher whose settings name a stage of the source pipeline: that one
+     * is copied with the stage uuids remapped, so the clone never moves items into the source pipeline.
+     *
+     * @param  array{name: string, include_automations?: bool, include_campaigns?: bool}  $options
+     *
+     * @throws NotFoundHttpException when the pipeline does not exist or belongs to another account.
+     * @throws NotAllowedException when the user may not create one of the copied rows.
+     */
+    public static function clonePipeline(string $pipelineUuid, array $options): Pipelines
+    {
+        $accountId = UserHelper::currentAccount()->id;
+        $userId = UserHelper::me()->id;
+
+        // Scoped fetch: the user must be able to read the source. A pipeline of another account is refused,
+        // a template or system pipeline without an account may be cloned into the current one.
+        $source = Pipelines::where('uuid', $pipelineUuid)->first();
+
+        $isOwnAccount = $source && (int) $source->iam_account_id === (int) $accountId;
+        $isSharedTemplate = $source && $source->iam_account_id === null && ($source->is_template || $source->is_system);
+
+        if (! $isOwnAccount && ! $isSharedTemplate) {
+            throw new NotFoundHttpException('Pipeline not found.');
+        }
+
+        $includeAutomations = (bool) ($options['include_automations'] ?? true);
+        $includeCampaigns = (bool) ($options['include_campaigns'] ?? true);
+
+        return DB::transaction(function () use ($source, $options, $accountId, $userId, $isOwnAccount, $includeAutomations, $includeCampaigns) {
+            $isCampaignPipeline = $source->object_type === 'NextDeveloper\CRM\Campaigns';
+
+            $attributes = [
+                'name' => $options['name'],
+                'description' => $source->description,
+                'kind' => $source->kind ?? self::KIND_CUSTOM,
+                // A campaign pipeline is re-pointed at the cloned campaign below; without one it holds its items' type.
+                'object_type' => $isCampaignPipeline ? self::itemObjectTypeForKind($source->kind ?? self::KIND_CUSTOM) : $source->object_type,
+                'object_id' => $isCampaignPipeline ? null : $source->object_id,
+                'is_template' => false,
+                'is_system' => false,
+                'is_active' => $source->is_active,
+                'iam_account_id' => $accountId,
+                'iam_user_id' => $userId,
+                'responsible_iam_user_id' => $isOwnAccount ? $source->responsible_iam_user_id : null,
+            ];
+
+            // Not every database has the sales team columns yet; copy the team only where it exists.
+            if ($isOwnAccount && array_key_exists('crm_sales_team_id', $source->getAttributes())) {
+                $attributes['crm_sales_team_id'] = $source->crm_sales_team_id;
+            }
+
+            $pipeline = Pipelines::create($attributes);
+
+            $stageIdMap = [];
+
+            $stages = Stages::withoutGlobalScopes()
+                ->where('flow_pipeline_id', $source->id)
+                ->whereNull('deleted_at')
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($stages as $stage) {
+                $copy = Stages::create([
+                    'flow_pipeline_id' => $pipeline->id,
+                    'name' => $stage->name,
+                    'color' => $stage->color,
+                    'position' => $stage->position,
+                    'probability' => $stage->probability,
+                    'sla_days' => $stage->sla_days,
+                    'is_won' => $stage->is_won,
+                    'is_lost' => $stage->is_lost,
+                    'checklist' => $stage->checklist,
+                    'is_active' => $stage->is_active,
+                ]);
+
+                $stageIdMap[$stage->id] = $copy->id;
+            }
+
+            $columnIdMap = [];
+
+            $columns = Columns::withoutGlobalScopes()
+                ->where('flow_pipeline_id', $source->id)
+                ->whereNull('deleted_at')
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($columns as $column) {
+                $copy = Columns::create([
+                    'flow_pipeline_id' => $pipeline->id,
+                    'name' => $column->name,
+                    'label' => $column->label,
+                    'field_type' => $column->field_type,
+                    'options' => $column->options,
+                    'default_value' => $column->default_value,
+                    'is_required' => $column->is_required,
+                    'position' => $column->position,
+                    'is_active' => $column->is_active,
+                ]);
+
+                $columnIdMap[$column->id] = $copy->id;
+            }
+
+            $links = StageRequiredColumns::withoutGlobalScopes()
+                ->whereIn('flow_stage_id', array_keys($stageIdMap))
+                ->get();
+
+            foreach (PipelineCloneMap::requiredColumns($links, $stageIdMap, $columnIdMap) as $pair) {
+                StageRequiredColumns::create($pair);
+            }
+
+            $stageUuidMap = self::uuidMap(Stages::class, $stageIdMap);
+            $campaignUuidMap = [];
+
+            if ($includeCampaigns) {
+                $campaignUuidMap = self::cloneCampaigns($source, $pipeline, $options['name'], $stageIdMap, $accountId, $userId);
+            }
+
+            if ($includeAutomations) {
+                self::cloneAutomations($source, $pipeline, $stageIdMap, $stageUuidMap, $campaignUuidMap, $accountId, $userId);
+            }
+
+            return $pipeline->fresh();
+        });
+    }
+
+    /**
+     * Copies the live campaigns of the source pipeline onto the clone, as drafts without dates.
+     * The rows are saved quietly: the campaign service would provision another pipeline, and the
+     * "campaign created" handler would provision SLA automations that the automation copy already brings.
+     * Targets and email templates are not copied.
+     *
+     * @param  array<int, int>  $stageIdMap
+     * @return array<string, string> old campaign uuid => new campaign uuid
+     *
+     * @throws NotAllowedException when the user may not create campaigns.
+     */
+    private static function cloneCampaigns(Pipelines $source, Pipelines $pipeline, string $name, array $stageIdMap, int $accountId, int $userId): array
+    {
+        $campaigns = Campaigns::withoutGlobalScopes()
+            ->where('flow_pipeline_id', $source->id)
+            ->where('iam_account_id', $source->iam_account_id)
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->get();
+
+        $uuidMap = [];
+
+        foreach ($campaigns as $campaign) {
+            $stageId = PipelineCloneMap::stageId($campaign->flow_stage_id === null ? null : (int) $campaign->flow_stage_id, $stageIdMap);
+            $isOwnCampaign = $source->object_type === 'NextDeveloper\CRM\Campaigns' && (int) $source->object_id === (int) $campaign->id;
+
+            $copy = new Campaigns([
+                // The campaign a pipeline was made for carries the pipeline's name.
+                'name' => $isOwnCampaign ? $name : $campaign->name,
+                'description' => $campaign->description,
+                'campaign_type' => $campaign->campaign_type,
+                'status' => 'draft',
+                'start_date' => null,
+                'end_date' => null,
+                'flow_pipeline_id' => $pipeline->id,
+                'flow_stage_id' => $stageId === false ? null : $stageId,
+                'iam_account_id' => $accountId,
+                'iam_user_id' => $userId,
+            ]);
+
+            throw_if(
+                ! UserHelper::can('create', $copy),
+                new NotAllowedException('You are not allowed to create this record')
+            );
+
+            $copy->saveQuietly();
+
+            $uuidMap[$campaign->uuid] = Campaigns::withoutGlobalScopes()->where('id', $copy->id)->value('uuid');
+
+            if ($isOwnCampaign) {
+                $pipeline->update([
+                    'object_type' => 'NextDeveloper\CRM\Campaigns',
+                    'object_id' => $copy->id,
+                ]);
+            }
+        }
+
+        return $uuidMap;
+    }
+
+    /**
+     * Copies the automations of the source pipeline onto the clone, inactive, with their stage remapped.
+     * An automation of a stage that was not copied is skipped. Pushers are shared unless their settings
+     * name a source stage; those are copied into the current account with the uuids remapped.
+     *
+     * @param  array<int, int>  $stageIdMap
+     * @param  array<string, string>  $stageUuidMap
+     * @param  array<string, string>  $campaignUuidMap
+     */
+    private static function cloneAutomations(Pipelines $source, Pipelines $pipeline, array $stageIdMap, array $stageUuidMap, array $campaignUuidMap, int $accountId, int $userId): void
+    {
+        $automations = Automations::withoutGlobalScopes()
+            ->where('flow_pipeline_id', $source->id)
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->get();
+
+        $pusherIdMap = [];
+
+        foreach ($automations as $automation) {
+            $stageId = PipelineCloneMap::stageId($automation->flow_stage_id, $stageIdMap);
+
+            if ($stageId === false) {
+                continue;
+            }
+
+            $pusherId = $automation->common_pusher_id;
+
+            if ($pusherId) {
+                $pusherIdMap[$pusherId] ??= self::clonePusherIfBound($pusherId, $stageUuidMap, $campaignUuidMap, $accountId, $userId);
+                $pusherId = $pusherIdMap[$pusherId];
+            }
+
+            Automations::create([
+                'flow_pipeline_id' => $pipeline->id,
+                'flow_stage_id' => $stageId,
+                'trigger' => $automation->trigger,
+                'event_name' => $automation->event_name,
+                'payload_template' => $automation->payload_template,
+                'common_pusher_id' => $pusherId,
+                // Shared pushers would fire the same destinations: the user turns the copies on.
+                'is_active' => false,
+                'iam_account_id' => $accountId,
+            ]);
+        }
+    }
+
+    /**
+     * The pusher id a cloned automation uses: the same pusher, or a copy when its settings name a source stage.
+     */
+    private static function clonePusherIfBound(int $pusherId, array $stageUuidMap, array $campaignUuidMap, int $accountId, int $userId): int
+    {
+        $pusher = Pushers::withoutGlobalScopes()->where('id', $pusherId)->first();
+
+        $metadata = $pusher ? PipelineCloneMap::pusherMetadata($pusher->provider_metadata, $stageUuidMap, $campaignUuidMap) : null;
+
+        if (! $metadata) {
+            return $pusherId;
+        }
+
+        $copy = Pushers::create(array_merge(
+            Arr::only($pusher->getAttributes(), ['name', 'description', 'require_auth', 'token', 'url', 'method', 'provider', 'auth_header', 'is_retryable']),
+            [
+                'provider_metadata' => $metadata,
+                'iam_account_id' => $accountId,
+                'iam_user_id' => $userId,
+            ]
+        ));
+
+        return $copy->id;
+    }
+
+    /**
+     * Old uuid => new uuid of copied rows, from their old id => new id map.
+     *
+     * @param  class-string  $model
+     * @param  array<int, int>  $idMap
+     * @return array<string, string>
+     */
+    private static function uuidMap(string $model, array $idMap): array
+    {
+        if (! $idMap) {
+            return [];
+        }
+
+        $uuids = $model::withoutGlobalScopes()
+            ->whereIn('id', array_merge(array_keys($idMap), array_values($idMap)))
+            ->pluck('uuid', 'id');
+
+        $map = [];
+
+        foreach ($idMap as $oldId => $newId) {
+            $map[(string) $uuids[$oldId]] = (string) $uuids[$newId];
+        }
+
+        return $map;
     }
 
     /**
