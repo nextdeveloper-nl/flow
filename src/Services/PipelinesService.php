@@ -1082,19 +1082,29 @@ class PipelinesService extends AbstractPipelinesService
 
     /**
      * The pusher id a cloned automation uses: the same pusher, or a copy when its settings name a source stage.
+     * Null when the pusher is deleted or belongs to another account, so its secrets are never copied across
+     * accounts. A copy keeps the disabled state of the original.
      */
-    private static function clonePusherIfBound(int $pusherId, array $stageUuidMap, array $campaignUuidMap, int $accountId, int $userId): int
+    private static function clonePusherIfBound(int $pusherId, array $stageUuidMap, array $campaignUuidMap, int $accountId, int $userId): ?int
     {
-        $pusher = Pushers::withoutGlobalScopes()->where('id', $pusherId)->first();
+        $pusher = Pushers::withoutGlobalScopes()
+            ->where('id', $pusherId)
+            ->where('iam_account_id', $accountId)
+            ->whereNull('deleted_at')
+            ->first();
 
-        $metadata = $pusher ? PipelineCloneMap::pusherMetadata($pusher->provider_metadata, $stageUuidMap, $campaignUuidMap) : null;
+        if (! $pusher) {
+            return null;
+        }
+
+        $metadata = PipelineCloneMap::pusherMetadata($pusher->provider_metadata, $stageUuidMap, $campaignUuidMap);
 
         if (! $metadata) {
             return $pusherId;
         }
 
         $copy = Pushers::create(array_merge(
-            Arr::only($pusher->getAttributes(), ['name', 'description', 'require_auth', 'token', 'url', 'method', 'provider', 'auth_header', 'is_retryable']),
+            Arr::only($pusher->getAttributes(), ['name', 'description', 'require_auth', 'token', 'url', 'method', 'provider', 'auth_header', 'is_retryable', 'status', 'disabled_at', 'disabled_reason']),
             [
                 'provider_metadata' => $metadata,
                 'iam_account_id' => $accountId,
