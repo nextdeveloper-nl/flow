@@ -13,6 +13,7 @@ use NextDeveloper\Flow\Services\ItemsService;
 use NextDeveloper\Flow\Database\Filters\PipelinesQueryFilter;
 use NextDeveloper\Flow\Database\Models\Pipelines;
 use NextDeveloper\Flow\Services\PipelinesService;
+use NextDeveloper\Flow\Services\AutomationRunsService;
 use NextDeveloper\Flow\Http\Requests\Pipelines\PipelinesCreateRequest;
 use NextDeveloper\Commons\Http\Traits\Tags as TagsTrait;use NextDeveloper\Commons\Http\Traits\Addresses as AddressesTrait;
 class PipelinesController extends AbstractController
@@ -243,5 +244,23 @@ class PipelinesController extends AbstractController
     public function gantt($pipelinesId)
     {
         return ResponsableFactory::makeResponse($this, PipelinesService::gantt($pipelinesId));
+    }
+
+    /**
+     * Debug mode: the pipeline's automation runs in the last `days` days (default 7,
+     * at most 30), optionally filtered by stage, automation and status (panel-v6.2#415).
+     *
+     * @param  Request $request
+     * @param  string $pipelinesId
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function debug(Request $request, $pipelinesId)
+    {
+        return ResponsableFactory::makeResponse($this, AutomationRunsService::pipelineSummary($pipelinesId, [
+            'days'       => $request->integer('days', 7),
+            'stage'      => $request->query('stage'),
+            'automation' => $request->query('automation'),
+            'status'     => $request->query('status'),
+        ]));
     }
 }

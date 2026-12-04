@@ -1148,6 +1148,12 @@ class ItemsService extends AbstractItemsService
             ->whereNull('deleted_at')
             ->first();
 
+        $automation = Automations::withoutGlobalScopes()
+            ->where('id', $automationId)
+            ->where('is_active', true)
+            ->whereNull('deleted_at')
+            ->first();
+
         // The item may have been deleted or moved while the job was queued.
         if (!$item || $item->flow_stage_id !== $stageId) {
             Log::info('[Flow] Skipping SLA automation — item deleted or left the breached stage.', [
@@ -1155,14 +1161,12 @@ class ItemsService extends AbstractItemsService
                 'flow_automation_id' => $automationId,
             ]);
 
+            if ($item && $automation && $firePusher) {
+                AutomationRunsService::recordSkipped($automation, $item, AutomationRunsService::REASON_ITEM_LEFT_STAGE);
+            }
+
             return;
         }
-
-        $automation = Automations::withoutGlobalScopes()
-            ->where('id', $automationId)
-            ->where('is_active', true)
-            ->whereNull('deleted_at')
-            ->first();
 
         if (!$automation) {
             return;
@@ -1197,6 +1201,8 @@ class ItemsService extends AbstractItemsService
         return PusherLogs::withoutGlobalScopes()
             ->whereIn('common_pusher_id', $commonPusherIds)
             ->whereNull('deleted_at')
+            // Skipped runs (debug records, panel-v6.2#415) never pushed anything.
+            ->where('status', '!=', AutomationRunsService::STATUS_SKIPPED)
             ->selectRaw("common_pusher_id, body->>'id' as flow_item_uuid, max(created_at) as last_at, bool_or(status = 'pending') as has_pending")
             ->groupByRaw("common_pusher_id, body->>'id'")
             ->toBase()
@@ -1269,8 +1275,19 @@ class ItemsService extends AbstractItemsService
             ['object' => $object ? self::withForeignKeyUuids($object, self::transformObject($object)) : null]
         );
 
+        // A pusher that cannot push is recorded as a skipped run with its reason, so
+        // the pipeline's debug view can tell why nothing was sent (panel-v6.2#415).
+        $skipReason = AutomationRunsService::pusherSkipReason($automation->common_pusher_id);
+
+        if ($skipReason) {
+            AutomationRunsService::recordSkipped($automation, $item, $skipReason);
+
+            return;
+        }
+
         try {
-            PushersService::trigger($automation->common_pusher_id, $payload);
+            // Linked to the card through the indexed object columns; the payload is unchanged.
+            PushersService::trigger($automation->common_pusher_id, $payload, Items::class, $item->id);
         } catch (\Throwable $e) {
             Log::warning('[Flow] Pusher trigger failed for automation ' . $automation->id . ': ' . $e->getMessage());
         }
