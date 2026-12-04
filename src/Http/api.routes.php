@@ -20,6 +20,9 @@ Route::prefix('pipelines')->group(
         // Project pipelines: tasks with schedules, subtasks and links for the Gantt view (leo4#1245).
         Route::get('/{flow_pipelines}/gantt', 'Pipelines\PipelinesController@gantt');
 
+        // Debug mode: the pipeline's automation runs, failures by reason (panel-v6.2#415).
+        Route::get('/{flow_pipelines}/debug', 'Pipelines\PipelinesController@debug');
+
         Route::get('{flow_pipelines}/tags ', 'Pipelines\PipelinesController@tags');
         Route::post('{flow_pipelines}/tags ', 'Pipelines\PipelinesController@saveTags');
         Route::get('{flow_pipelines}/addresses ', 'Pipelines\PipelinesController@addresses');
@@ -69,6 +72,9 @@ Route::prefix('items')->group(
         // Custom pipelines: attach a record to a card, or detach it (leo4#1243).
         Route::post('/{flow_items}/link', 'Items\ItemsController@link');
         Route::post('/{flow_items}/unlink', 'Items\ItemsController@unlink');
+
+        // Debug mode: one card's stage moves, automation runs and why they failed (panel-v6.2#415).
+        Route::get('/{flow_items}/debug', 'Items\ItemsController@debug');
 
         Route::get('{flow_items}/tags ', 'Items\ItemsController@tags');
         Route::post('{flow_items}/tags ', 'Items\ItemsController@saveTags');

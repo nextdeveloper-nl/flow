@@ -9,6 +9,7 @@ use NextDeveloper\Flow\Http\Requests\Items\ItemsUpdateRequest;
 use NextDeveloper\Flow\Database\Filters\ItemsQueryFilter;
 use NextDeveloper\Flow\Database\Models\Items;
 use NextDeveloper\Flow\Services\ItemsService;
+use NextDeveloper\Flow\Services\AutomationRunsService;
 use NextDeveloper\Flow\Http\Requests\Items\ItemsCreateRequest;
 use NextDeveloper\Commons\Http\Traits\Tags as TagsTrait;use NextDeveloper\Commons\Http\Traits\Addresses as AddressesTrait;
 class ItemsController extends AbstractController
@@ -170,5 +171,17 @@ class ItemsController extends AbstractController
     public function unlink($itemsId)
     {
         return ResponsableFactory::makeResponse($this, ItemsService::unlinkObject($itemsId));
+    }
+
+    /**
+     * Debug mode: the card's stage moves, automation runs with a reason code for
+     * each failure or skip, and a check of its current stage's automations (panel-v6.2#415).
+     *
+     * @param  string $itemsId
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function debug($itemsId)
+    {
+        return ResponsableFactory::makeResponse($this, AutomationRunsService::itemTimeline($itemsId));
     }
 }
