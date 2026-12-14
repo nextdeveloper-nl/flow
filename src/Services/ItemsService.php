@@ -39,6 +39,15 @@ use NextDeveloper\IAM\Helpers\UserHelper;
  */
 class ItemsService extends AbstractItemsService
 {
+    /**
+     * object_type of flow items that are CRM opportunities.
+     */
+    public const OPPORTUNITY_TYPE = 'NextDeveloper\CRM\Opportunities';
+
+    /**
+     * crm_opportunities.opportunity_stage an opportunity falls back to when its card leaves a won / lost stage.
+     */
+    public const OPPORTUNITY_REOPENED_STAGE = 'negotiation';
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE
 
@@ -100,6 +109,7 @@ class ItemsService extends AbstractItemsService
 
         self::syncObjectProbability($item, $stage);
         self::syncTaskState($item, $stage);
+        self::syncOpportunityOutcome($item, $stage);
 
         if ($slaBreachedAt) {
             $item = parent::update($item->uuid, ['sla_breached_at' => $slaBreachedAt]);
@@ -186,6 +196,7 @@ class ItemsService extends AbstractItemsService
 
             self::syncObjectProbability($model, $stage, $previousStageProbability);
             self::syncTaskState($model, $stage);
+            self::syncOpportunityOutcome($model, $stage);
 
             StageHistories::create([
                 'flow_item_id'         => $model->id,
@@ -495,6 +506,177 @@ class ItemsService extends AbstractItemsService
     }
 
     /**
+     * Keeps crm_opportunities.opportunity_stage in step with the card's stage (leo4#1517):
+     * a won stage (is_won) marks the opportunity won, a lost stage (is_lost) marks it lost.
+     * Moving the card back to an open stage reopens a won / lost opportunity, unless another
+     * card of the same opportunity still sits in a won / lost stage of another pipeline.
+     */
+    public static function syncOpportunityOutcome(Items $item, ?Stages $stage = null): void
+    {
+        if ($item->object_type !== self::OPPORTUNITY_TYPE || !$item->object_id) {
+            return;
+        }
+
+        $stage ??= Stages::withoutGlobalScopes()->where('id', $item->flow_stage_id)->first();
+
+        if (!$stage) {
+            return;
+        }
+
+        $opportunity = DB::table('crm_opportunities')
+            ->where('id', $item->object_id)
+            ->whereNull('deleted_at')
+            ->first(['id', 'uuid', 'opportunity_stage']);
+
+        if (!$opportunity) {
+            return;
+        }
+
+        $target = self::opportunityStageFor($stage);
+
+        if ($target === null) {
+            if (!in_array($opportunity->opportunity_stage, ['won', 'lost'], true)) {
+                return;
+            }
+
+            if (self::objectHasOutcomeCard($item)) {
+                return;
+            }
+
+            $target = self::OPPORTUNITY_REOPENED_STAGE;
+        }
+
+        if ($opportunity->opportunity_stage === $target) {
+            return;
+        }
+
+        DB::table('crm_opportunities')
+            ->where('id', $opportunity->id)
+            ->update(['opportunity_stage' => $target, 'updated_at' => now()]);
+
+        // The query update skips the model events that normally clear the cached transformer output.
+        self::forgetTransformedCache('\NextDeveloper\CRM\Database\Models\Opportunities', [$opportunity->uuid]);
+    }
+
+    /**
+     * Moves every card of the object to its pipeline's won (or lost) stage, the stage with
+     * is_won (is_lost) and the lowest position. Cards already in such a stage, and pipelines
+     * without one, are left alone. Used when an opportunity is won outside the board, e.g. its
+     * quote was converted to an invoice (leo4#1517). Works without a logged-in user (queued jobs).
+     * Returns the cards moved.
+     *
+     * @return Collection<int, Items>
+     */
+    public static function moveObjectToOutcomeStage(string $objectType, int $objectId, string $outcome = 'won'): Collection
+    {
+        $flag = $outcome === 'lost' ? 'is_lost' : 'is_won';
+
+        $items = Items::withoutGlobalScopes()
+            ->where('object_type', $objectType)
+            ->where('object_id', $objectId)
+            ->whereNull('deleted_at')
+            ->get();
+
+        $moved = collect();
+
+        foreach ($items as $item) {
+            $current = Stages::withoutGlobalScopes()->where('id', $item->flow_stage_id)->first();
+
+            if ($current && $current->{$flag}) {
+                continue;
+            }
+
+            $target = Stages::withoutGlobalScopes()
+                ->where('flow_pipeline_id', $item->flow_pipeline_id)
+                ->where($flag, true)
+                ->whereNull('deleted_at')
+                ->orderBy('position')
+                ->first();
+
+            if (!$target) {
+                continue;
+            }
+
+            $oldStageId = $item->flow_stage_id;
+            $movedAt    = now();
+
+            Items::withoutGlobalScopes()->where('id', $item->id)->update([
+                'flow_stage_id'         => $target->id,
+                'checklist_state'       => null,
+                'last_stage_changed_at' => $movedAt,
+                'sla_breached_at'       => self::calculateSlaBreachedAt($target, $movedAt),
+                'sla_actioned_at'       => null,
+                'updated_at'            => $movedAt,
+            ]);
+
+            CacheHelper::deleteKeys('Items', $item->uuid);
+
+            $item = Items::withoutGlobalScopes()->where('id', $item->id)->first();
+
+            $previousStageProbability = $current?->probability;
+
+            self::syncObjectProbability($item, $target, $previousStageProbability);
+            self::syncTaskState($item, $target);
+            self::syncOpportunityOutcome($item, $target);
+
+            // A query insert: the model observer refuses the write when no user is logged in (queued jobs).
+            DB::table('flow_stage_history')->insert([
+                'uuid'                 => (string) Str::uuid(),
+                'flow_item_id'         => $item->id,
+                'flow_pipeline_id'     => $item->flow_pipeline_id,
+                'from_stage_id'        => $oldStageId,
+                'to_stage_id'          => $target->id,
+                'moved_by_iam_user_id' => UserHelper::me()?->id,
+                'moved_at'             => $movedAt,
+            ]);
+
+            self::fireAutomations($item, $oldStageId, $target->id, 'stage_exited');
+            self::fireAutomations($item, $oldStageId, $target->id, 'stage_entered');
+            self::fireAutomations($item, $oldStageId, $target->id, 'item_moved');
+            self::notifyWatchers($item);
+
+            PipelinesService::invalidateBoardByPipelineId($item->flow_pipeline_id);
+
+            $moved->push($item);
+        }
+
+        return $moved;
+    }
+
+    /**
+     * The opportunity_stage a stage stands for: 'won', 'lost', or null for an open stage.
+     */
+    public static function opportunityStageFor(Stages $stage): ?string
+    {
+        if ($stage->is_won) {
+            return 'won';
+        }
+
+        if ($stage->is_lost) {
+            return 'lost';
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether another live card of the item's object sits in a won or lost stage.
+     */
+    private static function objectHasOutcomeCard(Items $item): bool
+    {
+        return Items::withoutGlobalScopes()
+            ->where('object_type', $item->object_type)
+            ->where('object_id', $item->object_id)
+            ->where('id', '!=', $item->id)
+            ->whereNull('deleted_at')
+            ->whereIn('flow_stage_id', Stages::withoutGlobalScopes()
+                ->select('id')
+                ->whereNull('deleted_at')
+                ->where(fn ($query) => $query->where('is_won', true)->orWhere('is_lost', true)))
+            ->exists();
+    }
+
+    /**
      * Marks tasks on project boards as delayed while their stage SLA has run out and they
      * are not finished, and clears the flag otherwise. Runs with the hourly SLA check.
      * Returns how many tasks changed.
@@ -756,6 +938,7 @@ class ItemsService extends AbstractItemsService
         $item = $item->fresh();
 
         self::syncObjectProbability($item);
+        self::syncOpportunityOutcome($item);
 
         StageHistories::create([
             'flow_item_id'         => $item->id,
