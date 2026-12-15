@@ -249,7 +249,7 @@ class PipelinesController extends AbstractController
     /**
      * How the pipeline's deals would follow a responsible person (leo4#1534): follow_count deals would be
      * reassigned, manual_count keep an owner set by hand, closed_count are won/lost. can_assign says whether
-     * the caller may do it (sales managers and admins). Query: iam_user_id? (uuid; default the current one).
+     * the caller may do it (sales managers and admins); responsible_name is for the question. Query: iam_user_id? (uuid; default the current one).
      *
      * @param  Request $request
      * @param  string $pipelinesId

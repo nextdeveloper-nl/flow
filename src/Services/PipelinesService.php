@@ -475,7 +475,7 @@ class PipelinesService extends AbstractPipelinesService
      * @param string      $pipelineUuid
      * @param string|null $userUuid the responsible person to check; null means the pipeline's current one
      *
-     * @return array{follow_count: int, manual_count: int, closed_count: int, can_assign: bool, has_sales_team: bool}
+     * @return array{follow_count: int, manual_count: int, closed_count: int, responsible_name: ?string, can_assign: bool, has_sales_team: bool}
      *
      * @throws NotAllowedException when the user is not a member of the pipeline's account.
      */
@@ -506,7 +506,12 @@ class PipelinesService extends AbstractPipelinesService
             }
         }
 
+        $responsible = $responsibleId
+            ? Users::withoutGlobalScopes()->where('id', $responsibleId)->first(['name', 'surname', 'email'])
+            : null;
+
         return $counts + [
+            'responsible_name' => $responsible ? (trim($responsible->name.' '.$responsible->surname) ?: (string) $responsible->email) : null,
             'can_assign'     => self::canAssignResponsible(),
             'has_sales_team' => (bool) $pipeline->crm_sales_team_id,
         ];
