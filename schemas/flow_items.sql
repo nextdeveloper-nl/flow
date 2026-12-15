@@ -13,6 +13,7 @@ CREATE TABLE flow_items (
     checklist_state        json, -- Completion state for the current stage checklist. Map of {key: {completed, completed_by, completed_at}}.
     iam_account_id         bigint,
     iam_user_id            bigint,
+    is_owner_manual        boolean NOT NULL DEFAULT false, -- The owner was changed by hand: a new responsible person of the pipeline does not take this card over.
     created_at             timestamp with time zone NOT NULL DEFAULT now(),
     updated_at             timestamp with time zone NOT NULL DEFAULT now(),
     deleted_at             timestamp with time zone,

@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use NextDeveloper\Commons\Common\Cache\CacheHelper;
 use NextDeveloper\Commons\Helpers\DatabaseHelper;
 use NextDeveloper\Commons\Database\GlobalScopes\LimitScope;
@@ -30,6 +31,7 @@ use Illuminate\Support\Arr;
 use NextDeveloper\Commons\Database\Models\Pushers;
 use NextDeveloper\CRM\Database\Models\Campaigns;
 use NextDeveloper\Flow\Helpers\PipelineCloneMap;
+use NextDeveloper\Flow\Helpers\ResponsibleOwnerRule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -424,6 +426,14 @@ class PipelinesService extends AbstractPipelinesService
      */
     public static function update($id, array $data)
     {
+        // Not a column: asks to hand the pipeline's open deals to its responsible person too (leo4#1534).
+        $assignExisting = (bool) Arr::pull($data, 'assign_existing_items', false);
+
+        if ($assignExisting) {
+            // Checked before anything is written, so a refused request changes nothing.
+            self::assertCanAssignResponsible();
+        }
+
         if (array_key_exists('responsible_iam_user_id', $data)) {
             // Scoped fetch, like parent::update(): a pipeline the user can not see throws there.
             $pipeline = Pipelines::where('uuid', $id)->first();
@@ -449,9 +459,180 @@ class PipelinesService extends AbstractPipelinesService
 
         $model = parent::update($id, $data);
 
+        if ($assignExisting) {
+            self::assignResponsibleToItems($model);
+        }
+
         self::invalidateBoard($model->uuid);
 
         return $model;
+    }
+
+    /**
+     * How the pipeline's deals would follow a responsible person (leo4#1534), for the panel to ask before saving:
+     * "Assign N existing deals to <person>? Deals you assigned by hand keep their owner."
+     *
+     * @param string      $pipelineUuid
+     * @param string|null $userUuid the responsible person to check; null means the pipeline's current one
+     *
+     * @return array{follow_count: int, manual_count: int, closed_count: int, can_assign: bool, has_sales_team: bool}
+     *
+     * @throws NotAllowedException when the user is not a member of the pipeline's account.
+     */
+    public static function responsibleAssignmentPreview(string $pipelineUuid, ?string $userUuid = null): array
+    {
+        // Scoped: only a pipeline the caller can see.
+        $pipeline = Pipelines::where('uuid', $pipelineUuid)->first();
+
+        if (!$pipeline) {
+            throw new NotFoundHttpException('Pipeline not found.');
+        }
+
+        $responsibleId = $userUuid
+            ? self::resolveResponsible($userUuid, $pipeline->iam_account_id)
+            : ($pipeline->responsible_iam_user_id ? (int) $pipeline->responsible_iam_user_id : null);
+
+        $counts = ['follow_count' => 0, 'manual_count' => 0, 'closed_count' => 0];
+
+        if ($responsibleId) {
+            foreach (self::responsibleCandidates($pipeline) as $row) {
+                if ($row->is_owner_manual) {
+                    $counts['manual_count']++;
+                } elseif ($row->is_closed) {
+                    $counts['closed_count']++;
+                } elseif (self::rowFollows($row, $responsibleId)) {
+                    $counts['follow_count']++;
+                }
+            }
+        }
+
+        return $counts + [
+            'can_assign'     => self::canAssignResponsible(),
+            'has_sales_team' => (bool) $pipeline->crm_sales_team_id,
+        ];
+    }
+
+    /**
+     * Makes the pipeline's responsible person the owner of its open deals (leo4#1534): the card
+     * (flow_items.iam_user_id) and the opportunity behind it, through ItemAssignmentService::assignObject()
+     * like a new card. Deals whose owner was changed by hand, and won/lost deals, keep their owner.
+     *
+     * @return int number of deals reassigned
+     *
+     * @throws NotAllowedException when the caller may not reassign deals or the pipeline uses a sales team.
+     */
+    public static function assignResponsibleToItems(Pipelines $pipeline): int
+    {
+        self::assertCanAssignResponsible();
+
+        $responsibleId = $pipeline->responsible_iam_user_id ? (int) $pipeline->responsible_iam_user_id : null;
+
+        if (!$responsibleId) {
+            return 0;
+        }
+
+        // A sales team hands new deals out round-robin: one person taking all of them would undo that.
+        if ($pipeline->crm_sales_team_id) {
+            throw new NotAllowedException('This pipeline hands its deals out across a sales team, so they are not assigned to the responsible person.');
+        }
+
+        if (!ItemsService::hasOwnerManualColumn()) {
+            // Without the marker, deals assigned by hand could not be told apart and would be taken away.
+            throw new NotAllowedException('Assigning existing deals is not available yet: the database update for it has not been applied.');
+        }
+
+        $accountId = (int) $pipeline->iam_account_id;
+        $count     = 0;
+
+        foreach (self::responsibleCandidates($pipeline) as $row) {
+            if ($row->is_owner_manual || $row->is_closed || !self::rowFollows($row, $responsibleId)) {
+                continue;
+            }
+
+            // Direct write: the observer-less update keeps is_owner_manual false (this is not a manual change).
+            DB::table('flow_items')->where('id', $row->id)->update([
+                'iam_user_id' => $responsibleId,
+                'updated_at'  => now(),
+            ]);
+
+            CacheHelper::deleteKeys(\NextDeveloper\Flow\Database\Models\Items::class, $row->uuid);
+
+            // Same rules as a new card: scoped visibility check, own account only, privileged write.
+            ItemAssignmentService::assignObject($row->object_type, (int) $row->object_id, $responsibleId, $accountId);
+
+            $count++;
+        }
+
+        Log::info('[PipelinesService::assignResponsibleToItems] Deals assigned to the responsible person', [
+            'pipeline_id'    => $pipeline->uuid,
+            'responsible_id' => $responsibleId,
+            'assigned'       => $count,
+            'by'             => UserHelper::me()?->id,
+        ]);
+
+        return $count;
+    }
+
+    /**
+     * Opportunity cards of the pipeline with what the rule needs: manual marker, closed stage, card owner and
+     * opportunity owner. Unscoped (the account check is the pipeline's): the caller already sees the pipeline.
+     */
+    private static function responsibleCandidates(Pipelines $pipeline): \Illuminate\Support\Collection
+    {
+        $hasManual = ItemsService::hasOwnerManualColumn();
+
+        return DB::table('flow_items as fi')
+            ->join('flow_stages as fs', 'fs.id', '=', 'fi.flow_stage_id')
+            ->leftJoin('crm_opportunities as o', function ($join) {
+                $join->on('o.id', '=', 'fi.object_id')->whereNull('o.deleted_at');
+            })
+            ->where('fi.flow_pipeline_id', $pipeline->id)
+            ->where('fi.iam_account_id', $pipeline->iam_account_id)
+            ->where('fi.object_type', self::BOARD_OPPORTUNITY_TYPE)
+            ->whereNull('fi.deleted_at')
+            ->orderBy('fi.id')
+            ->get([
+                'fi.id',
+                'fi.uuid',
+                'fi.object_type',
+                'fi.object_id',
+                'fi.iam_user_id',
+                DB::raw($hasManual ? 'fi.is_owner_manual' : 'false AS is_owner_manual'),
+                DB::raw('(COALESCE(fs.is_won, false) OR COALESCE(fs.is_lost, false)) AS is_closed'),
+                DB::raw('o.id AS opportunity_id'),
+                DB::raw('o.iam_user_id AS opportunity_owner_id'),
+            ]);
+    }
+
+    private static function rowFollows(object $row, int $responsibleId): bool
+    {
+        return ResponsibleOwnerRule::shouldFollow(
+            (bool) $row->is_owner_manual,
+            (bool) $row->is_closed,
+            $row->iam_user_id !== null ? (int) $row->iam_user_id : null,
+            $row->opportunity_id !== null,
+            $row->opportunity_owner_id !== null ? (int) $row->opportunity_owner_id : null,
+            $responsibleId
+        );
+    }
+
+    /**
+     * Handing other people's deals to someone else is a sales manager's call, the same people the CRM
+     * change-owner action allows (a team lead only moves deals inside its own team, so it is not enough here).
+     */
+    private static function canAssignResponsible(): bool
+    {
+        return UserHelper::hasRole('sales-manager') || UserHelper::hasRole('sales-admin');
+    }
+
+    /**
+     * @throws NotAllowedException
+     */
+    private static function assertCanAssignResponsible(): void
+    {
+        if (!self::canAssignResponsible()) {
+            throw new NotAllowedException('Only sales managers and sales admins can assign the existing deals to the responsible person.');
+        }
     }
 
     /**

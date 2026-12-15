@@ -28,6 +28,7 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property \Carbon\Carbon $last_stage_changed_at
  * @property \Carbon\Carbon $sla_breached_at
  * @property \Carbon\Carbon $sla_actioned_at
+ * @property boolean $is_owner_manual
  * @property $checklist_state
  * @property integer $iam_account_id
  * @property integer $iam_user_id
@@ -63,6 +64,7 @@ class Items extends Model
             'checklist_state',
             'iam_account_id',
             'iam_user_id',
+            'is_owner_manual',
     ];
 
     /**
@@ -96,6 +98,7 @@ class Items extends Model
     'sla_actioned_at' => 'datetime',
     'title' => 'string',
     'checklist_state' => 'array',
+    'is_owner_manual' => 'boolean',
     'created_at' => 'datetime',
     'updated_at' => 'datetime',
     'deleted_at' => 'datetime',

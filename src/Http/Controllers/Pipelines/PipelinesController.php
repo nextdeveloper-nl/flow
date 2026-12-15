@@ -247,6 +247,25 @@ class PipelinesController extends AbstractController
     }
 
     /**
+     * How the pipeline's deals would follow a responsible person (leo4#1534): follow_count deals would be
+     * reassigned, manual_count keep an owner set by hand, closed_count are won/lost. can_assign says whether
+     * the caller may do it (sales managers and admins). Query: iam_user_id? (uuid; default the current one).
+     *
+     * @param  Request $request
+     * @param  string $pipelinesId
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function responsibleAssignment(Request $request, $pipelinesId)
+    {
+        $userId = $request->query('iam_user_id');
+
+        return ResponsableFactory::makeResponse($this, PipelinesService::responsibleAssignmentPreview(
+            $pipelinesId,
+            is_string($userId) && $userId !== '' ? $userId : null
+        ));
+    }
+
+    /**
      * Debug mode: the pipeline's automation runs in the last `days` days (default 7,
      * at most 30), optionally filtered by stage, automation and status (panel-v6.2#415).
      *

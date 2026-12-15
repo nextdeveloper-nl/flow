@@ -25,6 +25,8 @@ class PipelinesUpdateRequest extends AbstractFormRequest
         'responsible_iam_user_id' => 'nullable|uuid',
         // CRM sales team the pipeline's items are round-robined across; PipelinesService checks the account.
         'crm_sales_team_id' => 'nullable|uuid',
+        // Also hand the open deals to the responsible person (manual owners and won/lost deals kept, leo4#1534).
+        'assign_existing_items' => 'sometimes|boolean',
         ];
     }
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE

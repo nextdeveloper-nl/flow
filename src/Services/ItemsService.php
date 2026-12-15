@@ -147,6 +147,14 @@ class ItemsService extends AbstractItemsService
             );
         }
 
+        // An owner given here is someone's choice (the CRM change-owner action, leo4#1534): mark it manual so a
+        // later change of the pipeline's responsible person leaves this card alone. The HTTP request does not
+        // accept iam_user_id, and the responsible-person bulk assignment writes the column directly.
+        if (array_key_exists('iam_user_id', $data) && !array_key_exists('is_owner_manual', $data)
+            && self::hasOwnerManualColumn()) {
+            $data['is_owner_manual'] = true;
+        }
+
         $isStageMove = false;
         $oldStageId  = $item->flow_stage_id;
         $newStageId  = null;
@@ -217,6 +225,17 @@ class ItemsService extends AbstractItemsService
         PipelinesService::invalidateBoardByPipelineId($model->flow_pipeline_id);
 
         return $model;
+    }
+
+    /**
+     * flow_items.is_owner_manual exists (schemas/changes/2026_12_15_flow_items_owner_manual.sql). Until that DDL
+     * runs, owner changes keep working and are simply not marked. Checked once per process.
+     */
+    public static function hasOwnerManualColumn(): bool
+    {
+        static $exists = null;
+
+        return $exists ??= Schema::hasColumn('flow_items', 'is_owner_manual');
     }
 
     /**
