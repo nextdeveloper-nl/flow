@@ -23,6 +23,9 @@ Route::prefix('pipelines')->group(
         // Debug mode: the pipeline's automation runs, failures by reason (panel-v6.2#415).
         Route::get('/{flow_pipelines}/debug', 'Pipelines\PipelinesController@debug');
 
+        // How many deals would follow a (new) responsible person, before the panel saves it (leo4#1534).
+        Route::get('/{flow_pipelines}/responsible-assignment', 'Pipelines\PipelinesController@responsibleAssignment');
+
         Route::get('{flow_pipelines}/tags ', 'Pipelines\PipelinesController@tags');
         Route::post('{flow_pipelines}/tags ', 'Pipelines\PipelinesController@saveTags');
         Route::get('{flow_pipelines}/addresses ', 'Pipelines\PipelinesController@addresses');
