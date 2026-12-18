@@ -466,6 +466,17 @@ class ItemsService extends AbstractItemsService
             $task['crm_account_id'] = $data['crm_account_id'];
         }
 
+        // A pipeline that belongs to a CRM project: its tasks belong to the project too (plan, progress and
+        // counts of the project roll up from them). A subtask already inherits the project of its parent.
+        if (empty($task['crm_task_id']) && $pipeline->object_type === 'NextDeveloper\CRM\Projects' && $pipeline->object_id) {
+            $projectUuid = DB::table('crm_projects')->where('id', $pipeline->object_id)->value('uuid');
+
+            if ($projectUuid) {
+                $task['object_type'] = \NextDeveloper\CRM\Database\Models\Projects::class;
+                $task['object_id'] = $projectUuid;
+            }
+        }
+
         return DB::transaction(function () use ($task, $pipeline, $stage) {
             $created = \NextDeveloper\CRM\Services\TasksService::create($task);
 
@@ -522,6 +533,11 @@ class ItemsService extends AbstractItemsService
         CacheHelper::deleteKeys('Tasks', $task->uuid);
 
         \NextDeveloper\CRM\Services\TaskScheduleService::rollUp($task->crm_task_id);
+
+        // A stage move changes the project's progress, counts and (derived) status.
+        \NextDeveloper\CRM\Services\ProjectBoardService::rollUp(
+            \NextDeveloper\CRM\Services\ProjectBoardService::projectIdOfTask($item->object_id)
+        );
     }
 
     /**
