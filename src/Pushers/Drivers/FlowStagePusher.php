@@ -10,6 +10,7 @@ use NextDeveloper\Commons\Pushers\AbstractPusher;
 use NextDeveloper\Commons\Pushers\PusherResult;
 use NextDeveloper\Commons\Exceptions\NotAllowedException;
 use NextDeveloper\Flow\Services\ItemsService;
+use NextDeveloper\Flow\Services\StageEventService;
 
 /**
  * Moves a Flow item to a target stage. This pusher is exclusively for
@@ -110,8 +111,14 @@ class FlowStagePusher extends AbstractPusher
         ]);
 
         try {
+            // The automation behind this push (when it is the only one using this pusher on the card's pipeline)
+            // is kept in the card's stage event.
+            $pipelineId   = \Illuminate\Support\Facades\DB::table('flow_items')->where('uuid', $itemUuid)->value('flow_pipeline_id');
+            $automationId = $pipelineId ? StageEventService::automationIdForPusher((int) $pusher->id, (int) $pipelineId) : null;
+
             ItemsService::update($itemUuid, [
-                'flow_stage_id' => $stageUuid,
+                'flow_stage_id'      => $stageUuid,
+                'flow_automation_id' => $automationId,
             ]);
 
             Log::info('[FlowStagePusher] Stage updated successfully.', [

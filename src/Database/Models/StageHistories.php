@@ -25,6 +25,8 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property integer $to_stage_id
  * @property integer $moved_by_iam_user_id
  * @property \Carbon\Carbon $moved_at
+ * @property integer $flow_automation_id
+ * @property boolean $is_backfilled
  */
 class StageHistories extends Model
 {
@@ -47,6 +49,8 @@ class StageHistories extends Model
             'to_stage_id',
             'moved_by_iam_user_id',
             'moved_at',
+            'flow_automation_id',
+            'is_backfilled',
     ];
 
     /**
@@ -76,6 +80,8 @@ class StageHistories extends Model
     'to_stage_id' => 'integer',
     'moved_by_iam_user_id' => 'integer',
     'moved_at' => 'datetime',
+    'flow_automation_id' => 'integer',
+    'is_backfilled' => 'boolean',
     ];
 
     /**
