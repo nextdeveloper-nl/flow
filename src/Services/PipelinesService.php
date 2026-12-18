@@ -1061,7 +1061,8 @@ class PipelinesService extends AbstractPipelinesService
         $includeCampaigns = (bool) ($options['include_campaigns'] ?? true);
 
         return DB::transaction(function () use ($source, $options, $accountId, $userId, $isOwnAccount, $includeAutomations, $includeCampaigns) {
-            $isCampaignPipeline = $source->object_type === 'NextDeveloper\CRM\Campaigns';
+            // A pipeline owned by a campaign or a project clones into a plain pipeline of the same kind.
+            $isCampaignPipeline = in_array($source->object_type, ['NextDeveloper\CRM\Campaigns', 'NextDeveloper\CRM\Projects'], true);
 
             $attributes = [
                 'name' => $options['name'],
