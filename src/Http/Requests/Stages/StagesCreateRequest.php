@@ -22,6 +22,9 @@ class StagesCreateRequest extends AbstractFormRequest
         'is_won' => 'boolean',
         'is_lost' => 'boolean',
         'checklist' => 'nullable',
+        // WIP limit: max cards in the stage at once (empty = no limit). Not the SLA (sla_days).
+        'wip_limit' => 'nullable|integer|min:1',
+        'wip_mode' => 'nullable|in:soft,hard',
         'is_active' => 'boolean',
         ];
     }

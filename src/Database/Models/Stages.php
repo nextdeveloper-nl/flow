@@ -29,6 +29,8 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property boolean $is_won
  * @property boolean $is_lost
  * @property $checklist
+ * @property integer $wip_limit
+ * @property string $wip_mode
  * @property boolean $is_active
  * @property \Carbon\Carbon $created_at
  * @property \Carbon\Carbon $updated_at
@@ -59,6 +61,8 @@ class Stages extends Model
             'is_won',
             'is_lost',
             'checklist',
+            'wip_limit',
+            'wip_mode',
             'is_active',
     ];
 
@@ -92,6 +96,8 @@ class Stages extends Model
     'is_won' => 'boolean',
     'is_lost' => 'boolean',
     'checklist' => 'array',
+    'wip_limit' => 'integer',
+    'wip_mode' => 'string',
     'is_active' => 'boolean',
     'created_at' => 'datetime',
     'updated_at' => 'datetime',

@@ -95,7 +95,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost'          => $stage->is_lost,
                     'checklist'        => $stage->checklist,
                     'is_active'        => $stage->is_active,
-                ]);
+                ] + WipLimitService::cloneAttributes($stage));
                 $stageIdMap[$stage->id] = $newStage->id;
             }
 
@@ -845,6 +845,9 @@ class PipelinesService extends AbstractPipelinesService
 
         $stageUuids = $stages->pluck('uuid', 'id');
 
+        // WIP limits come straight from flow_stages (the perspective view gets the columns when its SQL is re-run).
+        $wipLimits = WipLimitService::limitsForPipeline($pipeline->id);
+
         // 2. ALL items of the pipeline in one query; grouped by stage below.
         $items = ItemsPerspective::withoutGlobalScope(LimitScope::class)
             ->where('flow_pipeline_id', $pipeline->id)
@@ -956,6 +959,9 @@ class PipelinesService extends AbstractPipelinesService
                 'is_lost'            => (bool) $stage->is_lost,
                 'is_active'          => (bool) $stage->is_active,
                 'checklist'          => $stage->checklist,
+                // WIP limit (max cards at once, null = none) and its mode; count vs limit drives the column header.
+                'wip_limit'          => $wipLimits[$stage->id]['wip_limit'] ?? null,
+                'wip_mode'           => $wipLimits[$stage->id]['wip_mode'] ?? 'soft',
                 'item_count'         => count($stageItems),
                 'sla_breached_count' => count(array_filter($stageItems, fn ($i) => $i['sla_breached'])),
                 'avg_days_in_stage'  => $daysInStage ? round(array_sum($daysInStage) / count($daysInStage), 1) : null,
@@ -1107,7 +1113,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost' => $stage->is_lost,
                     'checklist' => $stage->checklist,
                     'is_active' => $stage->is_active,
-                ]);
+                ] + WipLimitService::cloneAttributes($stage));
 
                 $stageIdMap[$stage->id] = $copy->id;
             }
