@@ -8,6 +8,7 @@ use NextDeveloper\Flow\Console\Commands\BackfillSlaTimestampsCommand;
 use NextDeveloper\Flow\Console\Commands\SyncStageProbabilitiesCommand;
 use NextDeveloper\Flow\Console\Commands\CheckSlaBreachesCommand;
 use NextDeveloper\Flow\Console\Commands\RebuildBoardCommand;
+use NextDeveloper\Flow\Console\Commands\AlertBlockedItemsCommand;
 use NextDeveloper\Flow\Pushers\Drivers\FlowStagePusher;
 
 /**
@@ -111,6 +112,7 @@ class FlowServiceProvider extends AbstractServiceProvider {
                 BackfillSlaTimestampsCommand::class,
                 SyncStageProbabilitiesCommand::class,
                 RebuildBoardCommand::class,
+                AlertBlockedItemsCommand::class,
             ]);
         }
     }

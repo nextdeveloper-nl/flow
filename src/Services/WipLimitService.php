@@ -90,6 +90,7 @@ class WipLimitService
      * Cards that count against the limit: the active ones, i.e. not soft-deleted. This is the same set the
      * board shows (flow_items_perspective / buildBoard filter deleted_at IS NULL); flow_items has no archive flag.
      */
+    // Blocked cards are active cards: they STILL count toward the limit (a blocked card is still work in progress).
     public static function activeCount(int $stageId): int
     {
         return Items::withoutGlobalScopes()

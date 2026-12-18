@@ -76,6 +76,9 @@ Route::prefix('items')->group(
 
         // Custom pipelines: attach a record to a card, or detach it (leo4#1243).
         Route::post('/{flow_items}/link', 'Items\ItemsController@link');
+        // Blocked flag: stop a card with a reason / clear it.
+        Route::post('/{flow_items}/block', 'Items\ItemsController@block');
+        Route::post('/{flow_items}/unblock', 'Items\ItemsController@unblock');
         Route::post('/{flow_items}/unlink', 'Items\ItemsController@unlink');
 
         // Debug mode: one card's stage moves, automation runs and why they failed (panel-v6.2#415).

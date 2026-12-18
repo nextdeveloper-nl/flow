@@ -80,6 +80,7 @@ class AbstractPipelinesTransformer extends AbstractTransformer
             'iam_account_id'  =>  $iamAccountId ? $iamAccountId->uuid : null,
             'iam_user_id'  =>  $iamUserId ? $iamUserId->uuid : null,
             'responsible_iam_user_id'  =>  $responsibleIamUserId ? $responsibleIamUserId->uuid : null,
+            'blocked_alert_hours'  =>  $model->blocked_alert_hours,
             'crm_sales_team_id'  =>  $salesTeam ? $salesTeam->uuid : null,
             'created_at'  =>  $model->created_at,
             'updated_at'  =>  $model->updated_at,

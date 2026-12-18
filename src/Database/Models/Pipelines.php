@@ -67,6 +67,8 @@ class Pipelines extends Model
             // Sales team the pipeline's items are round-robined across, and the rotation cursor.
             'crm_sales_team_id',
             'last_assigned_iam_user_id',
+            // Hours a card may stay blocked before the owner is notified (null = no alert).
+            'blocked_alert_hours',
     ];
 
     /**
@@ -90,6 +92,7 @@ class Pipelines extends Model
      */
     protected $casts = [
     'id' => 'integer',
+    'blocked_alert_hours' => 'integer',
     'name' => 'string',
     'description' => 'string',
     'object_type' => 'string',

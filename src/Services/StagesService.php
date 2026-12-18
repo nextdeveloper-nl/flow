@@ -90,6 +90,10 @@ class StagesService extends AbstractStagesService
      */
     private static function normalizeWipFields(array $data): array
     {
+        if (!ItemBlockService::columnsExist()) {
+            unset($data['sla_pauses_when_blocked']);
+        }
+
         // requires_owner has its own DDL (ownership); drop it too until that has run.
         if (!ItemOwnerService::stageColumnExists()) {
             unset($data['requires_owner']);
@@ -142,7 +146,7 @@ class StagesService extends AbstractStagesService
     {
         $data = self::normalizeWipFields($data);
 
-        $slaFields = ['sla_days', 'is_won', 'is_lost'];
+        $slaFields = ['sla_days', 'is_won', 'is_lost', 'sla_pauses_when_blocked'];
         $affectsSla = (bool) array_intersect($slaFields, array_keys($data));
 
         $previousProbability = array_key_exists('probability', $data)
