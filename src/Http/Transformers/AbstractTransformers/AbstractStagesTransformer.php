@@ -72,6 +72,7 @@ class AbstractStagesTransformer extends AbstractTransformer
             'wip_mode'  =>  $model->wip_mode ?? 'soft',
             'requires_owner'  =>  (bool) $model->requires_owner,
             'sla_pauses_when_blocked'  =>  (bool) $model->sla_pauses_when_blocked,
+            'is_work_start'  =>  (bool) $model->is_work_start,
             'is_active'  =>  $model->is_active,
             'created_at'  =>  $model->created_at,
             'updated_at'  =>  $model->updated_at,

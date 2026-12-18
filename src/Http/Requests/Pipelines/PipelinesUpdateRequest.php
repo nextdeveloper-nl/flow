@@ -27,6 +27,9 @@ class PipelinesUpdateRequest extends AbstractFormRequest
         'crm_sales_team_id' => 'nullable|uuid',
         // Hours a card may stay blocked before its owner is notified (empty = no alert).
         'blocked_alert_hours' => 'nullable|integer|min:1',
+        // Card age warning for stages without an SLA (days in stage); empty = defaults (3 / 7).
+        'age_attention_days' => 'nullable|integer|min:1',
+        'age_danger_days' => 'nullable|integer|min:1|gte:age_attention_days',
         // Also hand the open deals to the responsible person (manual owners and won/lost deals kept, leo4#1534).
         'assign_existing_items' => 'sometimes|boolean',
         ];

@@ -95,7 +95,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost'          => $stage->is_lost,
                     'checklist'        => $stage->checklist,
                     'is_active'        => $stage->is_active,
-                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage) + ItemBlockService::cloneAttributes($stage));
+                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage) + ItemBlockService::cloneAttributes($stage) + FlowMetricsService::cloneAttributes($stage));
                 $stageIdMap[$stage->id] = $newStage->id;
             }
 
@@ -334,6 +334,17 @@ class PipelinesService extends AbstractPipelinesService
             // The builder is taking too long; build our own copy instead of failing.
             return self::buildBoard($pipeline);
         }
+    }
+
+    /**
+     * Flow metrics of a pipeline for the board's metrics panel (see FlowMetricsService).
+     * The pipeline is read through the scoped model, so only a pipeline the caller can see is measured.
+     */
+    public static function metrics(string $pipelineUuid, int $days = 90): array
+    {
+        $pipeline = Pipelines::where('uuid', $pipelineUuid)->firstOrFail();
+
+        return FlowMetricsService::forPipeline($pipeline, max(1, min($days, 365)));
     }
 
     /**
@@ -849,6 +860,8 @@ class PipelinesService extends AbstractPipelinesService
         $wipLimits = WipLimitService::limitsForPipeline($pipeline->id);
         $requiresOwner = ItemOwnerService::requiresOwnerForPipeline($pipeline->id);
         $pausesWhenBlocked = ItemBlockService::pausesForPipeline($pipeline->id);
+        $workStart = FlowMetricsService::workStartForPipeline($pipeline->id);
+        $ageThresholds = FlowMetricsService::thresholdsForPipeline($pipeline);
 
         // 2. ALL items of the pipeline in one query; grouped by stage below.
         $items = ItemsPerspective::withoutGlobalScope(LimitScope::class)
@@ -988,6 +1001,11 @@ class PipelinesService extends AbstractPipelinesService
                 'wip_mode'           => $wipLimits[$stage->id]['wip_mode'] ?? 'soft',
                 'requires_owner'     => $requiresOwner[$stage->id] ?? false,
                 'sla_pauses_when_blocked' => $pausesWhenBlocked[$stage->id] ?? false,
+                // Metrics: raw work-start flag, and the hours after which a card in this stage turns attention / danger
+                // (>50% / >100% of the SLA, else the pipeline defaults; null for won / lost stages).
+                'is_work_start'      => $workStart[$stage->id] ?? false,
+                'age_attention_hours' => $ageThresholds[$stage->id]['attention_hours'] ?? null,
+                'age_danger_hours'   => $ageThresholds[$stage->id]['danger_hours'] ?? null,
                 'item_count'         => count($stageItems),
                 'sla_breached_count' => count(array_filter($stageItems, fn ($i) => $i['sla_breached'])),
                 'avg_days_in_stage'  => $daysInStage ? round(array_sum($daysInStage) / count($daysInStage), 1) : null,
@@ -1139,7 +1157,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost' => $stage->is_lost,
                     'checklist' => $stage->checklist,
                     'is_active' => $stage->is_active,
-                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage) + ItemBlockService::cloneAttributes($stage));
+                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage) + ItemBlockService::cloneAttributes($stage) + FlowMetricsService::cloneAttributes($stage));
 
                 $stageIdMap[$stage->id] = $copy->id;
             }

@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use NextDeveloper\Flow\Database\Models\Items;
-use NextDeveloper\Flow\Database\Models\StageHistories;
 use NextDeveloper\Flow\Database\Models\Stages;
 
 /**
@@ -226,12 +225,10 @@ class WipLimitService
 
         $window = self::SUGGESTION_WINDOW_DAYS;
 
-        $left = StageHistories::withoutGlobalScopes()
-            ->where('from_stage_id', $stage->id)
-            ->where('moved_at', '>=', now()->subDays($window))
-            ->count();
+        // Cards that left the stage per day (FlowMetricsService, real transitions only).
+        $throughput = FlowMetricsService::getStageThroughput((int) $stage->id, $window);
+        $left       = (int) round($throughput * $window);
 
-        $throughput = $left / $window;
         $suggested  = self::suggestionFor($throughput, (float) $stage->sla_days);
 
         if ($suggested === null) {
