@@ -125,14 +125,7 @@ class ItemsService extends AbstractItemsService
             $item = parent::update($item->uuid, ['sla_breached_at' => $slaBreachedAt]);
         }
 
-        StageHistories::create([
-            'flow_item_id'         => $item->id,
-            'flow_pipeline_id'     => $item->flow_pipeline_id,
-            'from_stage_id'        => null,
-            'to_stage_id'          => $item->flow_stage_id,
-            'moved_by_iam_user_id' => $item->iam_user_id,
-            'moved_at'             => now(),
-        ]);
+        StageEventService::record($item, null, (int) $item->flow_stage_id, $item->iam_user_id ? (int) $item->iam_user_id : null);
 
         self::fireAutomations($item, null, $item->flow_stage_id, 'item_created');
 
@@ -164,6 +157,11 @@ class ItemsService extends AbstractItemsService
             && self::hasOwnerManualColumn()) {
             $data['is_owner_manual'] = true;
         }
+
+        // Internal, never from a request (the form request only passes validated fields): the automation that
+        // moves the card (FlowStagePusher), kept in the stage event.
+        $automationId = $data['flow_automation_id'] ?? null;
+        unset($data['flow_automation_id']);
 
         $isStageMove = false;
         $oldStageId  = $item->flow_stage_id;
@@ -220,14 +218,8 @@ class ItemsService extends AbstractItemsService
             self::syncTaskState($model, $stage);
             self::syncOpportunityOutcome($model, $stage);
 
-            StageHistories::create([
-                'flow_item_id'         => $model->id,
-                'flow_pipeline_id'     => $model->flow_pipeline_id,
-                'from_stage_id'        => $oldStageId,
-                'to_stage_id'          => $newStageId,
-                'moved_by_iam_user_id' => UserHelper::me()->id,
-                'moved_at'             => now(),
-            ]);
+            // Logged by a query (not the model) so automation / queued moves with no user are recorded too.
+            StageEventService::record($model, (int) $oldStageId, (int) $newStageId, UserHelper::me()?->id, $automationId);
 
             self::fireAutomations($model, $oldStageId, $newStageId, 'stage_exited');
             self::fireAutomations($model, $oldStageId, $newStageId, 'stage_entered');
@@ -680,16 +672,8 @@ class ItemsService extends AbstractItemsService
             self::syncTaskState($item, $target);
             self::syncOpportunityOutcome($item, $target);
 
-            // A query insert: the model observer refuses the write when no user is logged in (queued jobs).
-            DB::table('flow_stage_history')->insert([
-                'uuid'                 => (string) Str::uuid(),
-                'flow_item_id'         => $item->id,
-                'flow_pipeline_id'     => $item->flow_pipeline_id,
-                'from_stage_id'        => $oldStageId,
-                'to_stage_id'          => $target->id,
-                'moved_by_iam_user_id' => UserHelper::me()?->id,
-                'moved_at'             => $movedAt,
-            ]);
+            // Logged by a query: the model observer refuses the write when no user is logged in (queued jobs).
+            StageEventService::record($item, (int) $oldStageId, (int) $target->id, UserHelper::me()?->id, null, $movedAt);
 
             self::fireAutomations($item, $oldStageId, $target->id, 'stage_exited');
             self::fireAutomations($item, $oldStageId, $target->id, 'stage_entered');
@@ -1009,14 +993,7 @@ class ItemsService extends AbstractItemsService
         self::syncObjectProbability($item);
         self::syncOpportunityOutcome($item);
 
-        StageHistories::create([
-            'flow_item_id'         => $item->id,
-            'flow_pipeline_id'     => $item->flow_pipeline_id,
-            'from_stage_id'        => null,
-            'to_stage_id'          => $item->flow_stage_id,
-            'moved_by_iam_user_id' => $item->iam_user_id,
-            'moved_at'             => now(),
-        ]);
+        StageEventService::record($item, null, (int) $item->flow_stage_id, $item->iam_user_id ? (int) $item->iam_user_id : null);
 
         self::fireAutomations($item, null, $item->flow_stage_id, 'item_created');
 
