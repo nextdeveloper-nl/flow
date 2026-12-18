@@ -95,7 +95,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost'          => $stage->is_lost,
                     'checklist'        => $stage->checklist,
                     'is_active'        => $stage->is_active,
-                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage));
+                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage) + ItemBlockService::cloneAttributes($stage));
                 $stageIdMap[$stage->id] = $newStage->id;
             }
 
@@ -848,6 +848,7 @@ class PipelinesService extends AbstractPipelinesService
         // WIP limits come straight from flow_stages (the perspective view gets the columns when its SQL is re-run).
         $wipLimits = WipLimitService::limitsForPipeline($pipeline->id);
         $requiresOwner = ItemOwnerService::requiresOwnerForPipeline($pipeline->id);
+        $pausesWhenBlocked = ItemBlockService::pausesForPipeline($pipeline->id);
 
         // 2. ALL items of the pipeline in one query; grouped by stage below.
         $items = ItemsPerspective::withoutGlobalScope(LimitScope::class)
@@ -898,6 +899,9 @@ class PipelinesService extends AbstractPipelinesService
             ->get(['id', 'uuid', 'name', 'surname', 'email'])
             ->keyBy('id');
 
+        // 5c. Blocked cards in one query.
+        $blockState = ItemBlockService::boardState($items->pluck('id')->all());
+
         // 6. Shape the items per stage and compute the stage stats from them, so the stats
         //    always match the items shown (the view-based stats come from a cached transformer).
         $now      = now();
@@ -933,6 +937,12 @@ class PipelinesService extends AbstractPipelinesService
                     'fullname' => trim($u->name.' '.$u->surname) ?: $u->email,
                     'email'    => $u->email,
                 ] : null,
+                // Blocked flag (reason, note, since when, by whom); null fields when the card is not blocked.
+                'is_blocked'            => (bool) ($blockState[$item->id]['is_blocked'] ?? false),
+                'blocked_reason_type'   => $blockState[$item->id]['blocked_reason_type'] ?? null,
+                'blocked_note'          => $blockState[$item->id]['blocked_note'] ?? null,
+                'blocked_at'            => $blockState[$item->id]['blocked_at'] ?? null,
+                'blocked_by'            => $blockState[$item->id]['blocked_by'] ?? null,
                 'checklist_state'       => $item->checklist_state,
                 'last_stage_changed_at' => $item->last_stage_changed_at?->toIso8601String(),
                 'sla_breached'          => (bool) $item->sla_breached,
@@ -977,6 +987,7 @@ class PipelinesService extends AbstractPipelinesService
                 'wip_limit'          => $wipLimits[$stage->id]['wip_limit'] ?? null,
                 'wip_mode'           => $wipLimits[$stage->id]['wip_mode'] ?? 'soft',
                 'requires_owner'     => $requiresOwner[$stage->id] ?? false,
+                'sla_pauses_when_blocked' => $pausesWhenBlocked[$stage->id] ?? false,
                 'item_count'         => count($stageItems),
                 'sla_breached_count' => count(array_filter($stageItems, fn ($i) => $i['sla_breached'])),
                 'avg_days_in_stage'  => $daysInStage ? round(array_sum($daysInStage) / count($daysInStage), 1) : null,
@@ -1128,7 +1139,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost' => $stage->is_lost,
                     'checklist' => $stage->checklist,
                     'is_active' => $stage->is_active,
-                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage));
+                ] + WipLimitService::cloneAttributes($stage) + ItemOwnerService::cloneAttributes($stage) + ItemBlockService::cloneAttributes($stage));
 
                 $stageIdMap[$stage->id] = $copy->id;
             }

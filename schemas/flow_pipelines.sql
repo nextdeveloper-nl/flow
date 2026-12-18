@@ -17,6 +17,7 @@ CREATE TABLE flow_pipelines (
     responsible_iam_user_id bigint, -- The person responsible for the pipeline (a member of iam_account_id). leo4#1399.
     crm_sales_team_id bigint, -- crm_sales_teams.id: new items are assigned round-robin to this team's members.
     last_assigned_iam_user_id bigint, -- Round-robin cursor (iam_users.id of the last assignee).
+    blocked_alert_hours integer, -- Hours a card may stay blocked before its owner is notified. NULL = no alert.
     created_at      timestamp with time zone NOT NULL DEFAULT now(),
     updated_at      timestamp with time zone NOT NULL DEFAULT now(),
     deleted_at      timestamp with time zone,

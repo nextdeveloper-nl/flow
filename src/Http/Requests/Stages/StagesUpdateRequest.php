@@ -27,6 +27,8 @@ class StagesUpdateRequest extends AbstractFormRequest
         'wip_mode' => 'nullable|in:soft,hard',
         // Ownership rule: cards without an owner cannot enter this stage.
         'requires_owner' => 'boolean',
+        // Blocked: time spent blocked does not count against this stage's SLA.
+        'sla_pauses_when_blocked' => 'boolean',
         'is_active' => 'boolean',
         ];
     }

@@ -217,7 +217,7 @@ class ItemsService extends AbstractItemsService
                 $data['checklist_state']       = null;
                 $data['last_stage_changed_at'] = now();
                 // New stage visit: new SLA deadline, and no SLA action taken yet.
-                $data['sla_breached_at']       = self::calculateSlaBreachedAt($stage, $data['last_stage_changed_at']);
+                $data['sla_breached_at']       = ItemBlockService::deadlineForEntry($item, $stage, $data['last_stage_changed_at']);
                 $data['sla_actioned_at']       = null;
             } else {
                 Log::info('[ItemsService::update] flow_stage_id unchanged — no stage move, automations will not fire.', [
@@ -311,6 +311,20 @@ class ItemsService extends AbstractItemsService
 
         if ($stage->deleted_at || $stage->sla_days === null || $stage->is_won || $stage->is_lost) {
             return $query->update(['sla_breached_at' => null]);
+        }
+
+        // Stage that pauses its SLA while blocked: a blocked card has no deadline until it is unblocked, the
+        // others get the deadline plus the blocked time of this stage visit (ItemBlockService::slaDeadline, in SQL).
+        if ($stage->sla_pauses_when_blocked && ItemBlockService::columnsExist()) {
+            (clone $query)->where('is_blocked', true)->update(['sla_breached_at' => null]);
+
+            return $query->whereNotNull('last_stage_changed_at')->where('is_blocked', false)->update([
+                'sla_breached_at' => DB::raw(
+                    'last_stage_changed_at + make_interval(days => ' . (int) $stage->sla_days . ')'
+                    . " + COALESCE((SELECT sum(GREATEST(COALESCE(e.unblocked_at, now()) - GREATEST(e.blocked_at, flow_items.last_stage_changed_at), interval '0'))"
+                    . ' FROM flow_item_block_events e WHERE e.flow_item_id = flow_items.id), interval \'0\')'
+                ),
+            ]);
         }
 
         // Same arithmetic as calculateSlaBreachedAt, done in bulk in the database.
