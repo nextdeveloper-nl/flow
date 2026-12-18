@@ -3,6 +3,7 @@
 namespace NextDeveloper\Flow\Pushers\Drivers;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use NextDeveloper\Commons\Database\Models\PusherLogs;
 use NextDeveloper\Commons\Database\Models\Pushers;
 use NextDeveloper\Commons\Pushers\AbstractPusher;
@@ -120,6 +121,17 @@ class FlowStagePusher extends AbstractPusher
             ]);
 
             return PusherResult::ok(200, 'Stage updated for flow item: ' . $itemUuid);
+        } catch (ValidationException $e) {
+            // WIP limit (hard mode): the target stage is full. The card stays in its source stage and the run
+            // is recorded as failed, so it shows up in the pusher logs instead of being dropped silently.
+            Log::warning('[FlowStagePusher] Target stage is at its hard WIP limit — item stays in its stage.', [
+                'pusher_log_id' => $log->id,
+                'flow_item_id'  => $itemUuid,
+                'flow_stage_id' => $stageUuid,
+                'error'         => $e->getMessage(),
+            ]);
+
+            return PusherResult::fail(422, $e->getMessage());
         } catch (NotAllowedException $e) {
             Log::warning('[FlowStagePusher] Flow item not found or not accessible.', [
                 'pusher_log_id' => $log->id,

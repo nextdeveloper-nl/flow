@@ -163,6 +163,14 @@ class StagesController extends AbstractController
     }
 
     /**
+     * Suggested WIP limit of the stage, or an empty answer when there is no SLA / history to base it on.
+     */
+    public function wipSuggestion($stagesId)
+    {
+        return ResponsableFactory::makeResponse($this, StagesService::wipSuggestion($stagesId) ?? []);
+    }
+
+    /**
      * Replaces the stage's required fields: { flow_column_ids: [column uuid] } (leo4#1243).
      */
     public function syncRequiredColumns(\NextDeveloper\Flow\Http\Requests\Stages\StagesRequiredColumnsRequest $request, $stagesId)

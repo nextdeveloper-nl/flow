@@ -23,7 +23,9 @@ SELECT fs.id,
     COALESCE(ic.item_count, 0::bigint) AS item_count,
     COALESCE(ic.sla_breached_count, 0::bigint) AS sla_breached_count,
     ic.avg_days_in_stage,
-    COALESCE(rc.required_column_count, 0::bigint) AS required_column_count
+    COALESCE(rc.required_column_count, 0::bigint) AS required_column_count,
+    fs.wip_limit,
+    fs.wip_mode
    FROM flow_stages fs
      JOIN flow_pipelines fp ON fp.id = fs.flow_pipeline_id
      LEFT JOIN ( SELECT fi.flow_stage_id,

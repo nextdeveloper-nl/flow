@@ -68,6 +68,8 @@ class AbstractStagesTransformer extends AbstractTransformer
             'is_won'  =>  $model->is_won,
             'is_lost'  =>  $model->is_lost,
             'checklist'  =>  $model->checklist,
+            'wip_limit'  =>  $model->wip_limit,
+            'wip_mode'  =>  $model->wip_mode ?? 'soft',
             'is_active'  =>  $model->is_active,
             'created_at'  =>  $model->created_at,
             'updated_at'  =>  $model->updated_at,

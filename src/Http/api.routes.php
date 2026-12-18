@@ -50,6 +50,8 @@ Route::prefix('stages')->group(
         // Fields a card needs before entering the stage (leo4#1243).
         Route::get('/{flow_stages}/required-columns', 'Stages\StagesController@requiredColumns');
         Route::post('/{flow_stages}/required-columns', 'Stages\StagesController@syncRequiredColumns');
+        // Suggested WIP limit from the last 30 days (empty when there is no SLA / history).
+        Route::get('/{flow_stages}/wip-suggestion', 'Stages\StagesController@wipSuggestion');
 
         Route::get('{flow_stages}/tags ', 'Stages\StagesController@tags');
         Route::post('{flow_stages}/tags ', 'Stages\StagesController@saveTags');

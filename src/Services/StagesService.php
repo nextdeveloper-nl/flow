@@ -82,6 +82,40 @@ class StagesService extends AbstractStagesService
         return self::requiredColumnUuids($stageUuid);
     }
 
+    /**
+     * Cleans the WIP fields of a stage write (leo4 WIP limits; independent of the SLA fields):
+     * an empty limit means "no limit" (null), the mode is soft unless set to hard, and before the DDL
+     * (schemas/changes/2026_12_18_flow_stages_wip_limit.sql) has run the fields are dropped instead of failing.
+     * Lowering a limit below the current count is allowed; cards are never moved automatically.
+     */
+    private static function normalizeWipFields(array $data): array
+    {
+        if (!WipLimitService::columnsExist()) {
+            unset($data['wip_limit'], $data['wip_mode']);
+
+            return $data;
+        }
+
+        if (array_key_exists('wip_limit', $data) && ($data['wip_limit'] === '' || $data['wip_limit'] === null)) {
+            $data['wip_limit'] = null;
+        }
+
+        if (array_key_exists('wip_mode', $data) && $data['wip_mode'] === null) {
+            $data['wip_mode'] = WipLimitService::MODE_SOFT;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Suggested WIP limit of a stage from its last 30 days (see WipLimitService::suggest), or null when the
+     * stage has no SLA or no history to base it on. Only a suggestion: nothing is saved.
+     */
+    public static function wipSuggestion(string $stageUuid): ?array
+    {
+        return WipLimitService::suggest(self::findStageOrFail($stageUuid));
+    }
+
     private static function findStageOrFail(string $stageUuid): Stages
     {
         $stage = Stages::where('uuid', $stageUuid)->first();
@@ -101,6 +135,8 @@ class StagesService extends AbstractStagesService
      */
     public static function update($id, array $data)
     {
+        $data = self::normalizeWipFields($data);
+
         $slaFields = ['sla_days', 'is_won', 'is_lost'];
         $affectsSla = (bool) array_intersect($slaFields, array_keys($data));
 
@@ -130,6 +166,8 @@ class StagesService extends AbstractStagesService
      */
     public static function create(array $data)
     {
+        $data = self::normalizeWipFields($data);
+
         $model = parent::create($data);
 
         PipelinesService::invalidateBoardByPipelineId($model->flow_pipeline_id);

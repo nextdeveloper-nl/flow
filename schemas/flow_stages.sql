@@ -13,12 +13,16 @@ CREATE TABLE flow_stages (
     is_won            boolean NOT NULL DEFAULT false, -- Marks this stage as the closed-won terminal stage.
     is_lost           boolean NOT NULL DEFAULT false, -- Marks this stage as the closed-lost terminal stage.
     checklist         json, -- Checklist definition for this stage. Array of {key, label, required}. Completion state is tracked on flow_items.checklist_state.
+    wip_limit         integer, -- Max active cards in this stage at once (WIP limit). NULL = no limit. Not the SLA.
+    wip_mode          text NOT NULL DEFAULT 'soft', -- soft = warn when exceeded, hard = reject entering a full stage.
     is_active         boolean NOT NULL DEFAULT true,
     created_at        timestamp with time zone NOT NULL DEFAULT now(),
     updated_at        timestamp with time zone NOT NULL DEFAULT now(),
     deleted_at        timestamp with time zone,
     CONSTRAINT flow_stages_flow_pipeline_id_fkey FOREIGN KEY (flow_pipeline_id) REFERENCES flow_pipelines(id) ON DELETE CASCADE,
-    CONSTRAINT flow_stages_pkey PRIMARY KEY (id)
+    CONSTRAINT flow_stages_pkey PRIMARY KEY (id),
+    CONSTRAINT flow_stages_wip_limit_check CHECK (wip_limit IS NULL OR wip_limit >= 1),
+    CONSTRAINT flow_stages_wip_mode_check CHECK (wip_mode IN ('soft', 'hard'))
 );
 
 CREATE INDEX idx_flow_stages_pipeline ON public.flow_stages USING btree (flow_pipeline_id);

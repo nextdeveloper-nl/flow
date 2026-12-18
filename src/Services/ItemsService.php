@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use NextDeveloper\Commons\Common\Cache\CacheHelper;
 use NextDeveloper\Commons\Database\Models\PusherLogs;
 use NextDeveloper\Commons\Database\Models\Pushers;
@@ -86,13 +87,22 @@ class ItemsService extends AbstractItemsService
             }
         }
 
-        $item = DB::transaction(function () use ($data, $values) {
-            $item = parent::create($data);
+        $write = function () use ($data, $values) {
+            return DB::transaction(function () use ($data, $values) {
+                $item = parent::create($data);
 
-            self::saveValues($item, $values);
+                self::saveValues($item, $values);
 
-            return $item;
-        });
+                return $item;
+            });
+        };
+
+        // WIP limit: a new card enters its stage. The count check and the insert share the stage row lock.
+        $entryStage = !empty($data['flow_stage_id'])
+            ? Stages::withoutGlobalScopes()->where('uuid', $data['flow_stage_id'])->first()
+            : null;
+
+        $item = $entryStage ? WipLimitService::guardEntry($entryStage, $write) : $write();
 
         // The linked CRM object follows the assignee (opportunity / task owner), see ItemAssignmentService.
         if ($assigneeId) {
@@ -189,7 +199,11 @@ class ItemsService extends AbstractItemsService
             }
         }
 
-        $model = parent::update($id, $data);
+        // WIP limit: only a real stage change adds a card to the target stage (reordering inside a column
+        // never does). The count check and the update share the target stage's row lock.
+        $model = $isStageMove
+            ? WipLimitService::guardEntry($stage, fn () => parent::update($id, $data))
+            : parent::update($id, $data);
 
         Log::info('[ItemsService::update] Stage move check', [
             'flow_item_id'  => $item->uuid,
@@ -635,14 +649,26 @@ class ItemsService extends AbstractItemsService
             $oldStageId = $item->flow_stage_id;
             $movedAt    = now();
 
-            Items::withoutGlobalScopes()->where('id', $item->id)->update([
+            // WIP limit: this runs from jobs / system events with nobody to show an error to. A full hard-limit
+            // outcome stage leaves the card in its source stage and is logged (it is not dropped silently).
+            try {
+                WipLimitService::guardEntry($target, fn () => Items::withoutGlobalScopes()->where('id', $item->id)->update([
                 'flow_stage_id'         => $target->id,
                 'checklist_state'       => null,
                 'last_stage_changed_at' => $movedAt,
                 'sla_breached_at'       => self::calculateSlaBreachedAt($target, $movedAt),
                 'sla_actioned_at'       => null,
                 'updated_at'            => $movedAt,
-            ]);
+                ]));
+            } catch (ValidationException $e) {
+                Log::warning('[ItemsService::moveObjectToOutcomeStage] Target stage is at its hard WIP limit, card not moved.', [
+                    'flow_item_id'  => $item->uuid,
+                    'flow_stage_id' => $target->uuid,
+                    'error'         => $e->getMessage(),
+                ]);
+
+                continue;
+            }
 
             CacheHelper::deleteKeys('Items', $item->uuid);
 
@@ -969,7 +995,15 @@ class ItemsService extends AbstractItemsService
 
     public static function restore(Items $item): Items
     {
-        $item->restore();
+        // WIP limit: a restored card re-enters its stage, so it counts like a new entry.
+        $stage = Stages::withoutGlobalScopes()->where('id', $item->flow_stage_id)->first();
+
+        if ($stage) {
+            WipLimitService::guardEntry($stage, fn () => $item->restore());
+        } else {
+            $item->restore();
+        }
+
         $item = $item->fresh();
 
         self::syncObjectProbability($item);
