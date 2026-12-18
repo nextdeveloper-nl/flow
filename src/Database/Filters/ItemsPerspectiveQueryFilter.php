@@ -106,6 +106,16 @@ class ItemsPerspectiveQueryFilter extends AbstractQueryFilter
         return $this->stageSlaDays($value);
     }
     
+    /**
+     * Cards without an owner ("Unassigned" board filter): ?unassigned=true
+     */
+    public function unassigned($value)
+    {
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN)
+            ? $this->builder->whereNull('iam_user_id')
+            : $this->builder;
+    }
+
     public function lastStageChangedAtStart($date)
     {
         return $this->builder->where('last_stage_changed_at', '>=', $date);

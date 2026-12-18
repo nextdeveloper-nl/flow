@@ -25,6 +25,8 @@ class StagesUpdateRequest extends AbstractFormRequest
         // WIP limit: max cards in the stage at once (empty = no limit). Not the SLA (sla_days).
         'wip_limit' => 'nullable|integer|min:1',
         'wip_mode' => 'nullable|in:soft,hard',
+        // Ownership rule: cards without an owner cannot enter this stage.
+        'requires_owner' => 'boolean',
         'is_active' => 'boolean',
         ];
     }

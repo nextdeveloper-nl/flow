@@ -70,6 +70,7 @@ class AbstractStagesTransformer extends AbstractTransformer
             'checklist'  =>  $model->checklist,
             'wip_limit'  =>  $model->wip_limit,
             'wip_mode'  =>  $model->wip_mode ?? 'soft',
+            'requires_owner'  =>  (bool) $model->requires_owner,
             'is_active'  =>  $model->is_active,
             'created_at'  =>  $model->created_at,
             'updated_at'  =>  $model->updated_at,
