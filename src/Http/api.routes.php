@@ -10,6 +10,7 @@ Route::prefix('pipelines')->group(
 
         // Single-call payload for the pipeline board page (must stay above the wildcard routes below).
         Route::get('/{flow_pipelines}/board', 'Pipelines\PipelinesController@board');
+        Route::get('/{flow_pipelines}/metrics', 'Pipelines\PipelinesController@metrics');
 
         // Project pipelines: create a task and its card together (must stay above the wildcard routes below).
         Route::post('/{flow_pipelines}/tasks', 'Pipelines\PipelinesController@createTask');

@@ -29,6 +29,8 @@ class StagesUpdateRequest extends AbstractFormRequest
         'requires_owner' => 'boolean',
         // Blocked: time spent blocked does not count against this stage's SLA.
         'sla_pauses_when_blocked' => 'boolean',
+        // Metrics: cycle time starts when a card first enters this stage (default: the 2nd stage).
+        'is_work_start' => 'boolean',
         'is_active' => 'boolean',
         ];
     }

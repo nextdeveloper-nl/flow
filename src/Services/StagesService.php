@@ -90,6 +90,10 @@ class StagesService extends AbstractStagesService
      */
     private static function normalizeWipFields(array $data): array
     {
+        if (!FlowMetricsService::columnsExist()) {
+            unset($data['is_work_start']);
+        }
+
         if (!ItemBlockService::columnsExist()) {
             unset($data['sla_pauses_when_blocked']);
         }
