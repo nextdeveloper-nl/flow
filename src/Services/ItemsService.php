@@ -87,6 +87,12 @@ class ItemsService extends AbstractItemsService
             }
         }
 
+        // Owner of the new card: explicit (importers, assignment above) or the creator by default;
+        // an explicit null means "no owner". A stage that requires an owner refuses an unowned card.
+        $ownerId = array_key_exists('iam_user_id', $data)
+            ? DatabaseHelper::uuidToId(Users::class, $data['iam_user_id'])
+            : UserHelper::me()?->id;
+
         $write = function () use ($data, $values) {
             return DB::transaction(function () use ($data, $values) {
                 $item = parent::create($data);
@@ -102,7 +108,13 @@ class ItemsService extends AbstractItemsService
             ? Stages::withoutGlobalScopes()->where('uuid', $data['flow_stage_id'])->first()
             : null;
 
+        if ($entryStage) {
+            ItemOwnerService::assertCanEnter($entryStage, $ownerId ? (int) $ownerId : null);
+        }
+
         $item = $entryStage ? WipLimitService::guardEntry($entryStage, $write) : $write();
+
+        ItemOwnerService::logChange($item, null, $item->iam_user_id ? (int) $item->iam_user_id : null, UserHelper::me()?->id);
 
         // The linked CRM object follows the assignee (opportunity / task owner), see ItemAssignmentService.
         if ($assigneeId) {
@@ -150,6 +162,15 @@ class ItemsService extends AbstractItemsService
             );
         }
 
+        // Owner changes from a request: owner_id (uuid of an account member, null clears it) or assign_to_me.
+        // Both are turned into iam_user_id here; the request never carries iam_user_id itself.
+        if (!empty($data['assign_to_me'])) {
+            $data['iam_user_id'] = UserHelper::me()->id;
+        } elseif (array_key_exists('owner_id', $data)) {
+            $data['iam_user_id'] = ItemOwnerService::resolveOwnerId($data['owner_id']);
+        }
+        unset($data['assign_to_me'], $data['owner_id']);
+
         // An owner given here is someone's choice (the CRM change-owner action, leo4#1534): mark it manual so a
         // later change of the pipeline's responsible person leaves this card alone. The HTTP request does not
         // accept iam_user_id, and the responsible-person bulk assignment writes the column directly.
@@ -167,6 +188,12 @@ class ItemsService extends AbstractItemsService
         $oldStageId  = $item->flow_stage_id;
         $newStageId  = null;
 
+        // The owner after this update: the one being set here, else the current one.
+        $oldOwnerId = $item->iam_user_id ? (int) $item->iam_user_id : null;
+        $newOwnerId = array_key_exists('iam_user_id', $data)
+            ? (DatabaseHelper::uuidToId(Users::class, $data['iam_user_id']) ?: null)
+            : $oldOwnerId;
+
         if (array_key_exists('flow_stage_id', $data)) {
             $stage = Stages::withoutGlobalScopes()
                 ->where('uuid', $data['flow_stage_id'])
@@ -183,11 +210,14 @@ class ItemsService extends AbstractItemsService
             if ($newStageId !== $oldStageId) {
                 self::validateStageEntry($item, $newStageId);
 
+                // Ownership rule of the target stage (the same request may assign the owner and move: "assign to me and move").
+                ItemOwnerService::assertCanEnter($stage, $newOwnerId);
+
                 $isStageMove                   = true;
                 $data['checklist_state']       = null;
                 $data['last_stage_changed_at'] = now();
                 // New stage visit: new SLA deadline, and no SLA action taken yet.
-                $data['sla_breached_at']       = self::calculateSlaBreachedAt($stage, $data['last_stage_changed_at']);
+                $data['sla_breached_at']       = ItemBlockService::deadlineForEntry($item, $stage, $data['last_stage_changed_at']);
                 $data['sla_actioned_at']       = null;
             } else {
                 Log::info('[ItemsService::update] flow_stage_id unchanged — no stage move, automations will not fire.', [
@@ -202,6 +232,15 @@ class ItemsService extends AbstractItemsService
         $model = $isStageMove
             ? WipLimitService::guardEntry($stage, fn () => parent::update($id, $data))
             : parent::update($id, $data);
+
+        // Owner changed: log it, and let the linked object (task / opportunity) follow the new owner.
+        if ($newOwnerId !== $oldOwnerId) {
+            ItemOwnerService::logChange($model, $oldOwnerId, $newOwnerId, UserHelper::me()?->id);
+
+            if ($newOwnerId) {
+                ItemAssignmentService::assignObject($model->object_type, $model->object_id, $newOwnerId, (int) UserHelper::currentAccount()->id);
+            }
+        }
 
         Log::info('[ItemsService::update] Stage move check', [
             'flow_item_id'  => $item->uuid,
@@ -272,6 +311,20 @@ class ItemsService extends AbstractItemsService
 
         if ($stage->deleted_at || $stage->sla_days === null || $stage->is_won || $stage->is_lost) {
             return $query->update(['sla_breached_at' => null]);
+        }
+
+        // Stage that pauses its SLA while blocked: a blocked card has no deadline until it is unblocked, the
+        // others get the deadline plus the blocked time of this stage visit (ItemBlockService::slaDeadline, in SQL).
+        if ($stage->sla_pauses_when_blocked && ItemBlockService::columnsExist()) {
+            (clone $query)->where('is_blocked', true)->update(['sla_breached_at' => null]);
+
+            return $query->whereNotNull('last_stage_changed_at')->where('is_blocked', false)->update([
+                'sla_breached_at' => DB::raw(
+                    'last_stage_changed_at + make_interval(days => ' . (int) $stage->sla_days . ')'
+                    . " + COALESCE((SELECT sum(GREATEST(COALESCE(e.unblocked_at, now()) - GREATEST(e.blocked_at, flow_items.last_stage_changed_at), interval '0'))"
+                    . ' FROM flow_item_block_events e WHERE e.flow_item_id = flow_items.id), interval \'0\')'
+                ),
+            ]);
         }
 
         // Same arithmetic as calculateSlaBreachedAt, done in bulk in the database.
@@ -486,9 +539,12 @@ class ItemsService extends AbstractItemsService
         return DB::transaction(function () use ($task, $pipeline, $stage) {
             $created = \NextDeveloper\CRM\Services\TasksService::create($task);
 
+            // The board card's owner is the task assignee when one is given, otherwise nobody (explicit null:
+            // the pipeline's auto assignment may still pick one, and "No owner" shows until someone takes it).
             return self::create([
                 'flow_pipeline_id' => $pipeline->uuid,
                 'flow_stage_id'    => $stage->uuid,
+                'iam_user_id'      => $data['assignee_id'] ?? null,
                 'object_type'      => PipelinesService::BOARD_TASK_TYPE,
                 'object_id'        => $created->uuid,
                 'position'         => 0,
@@ -644,6 +700,7 @@ class ItemsService extends AbstractItemsService
             // WIP limit: this runs from jobs / system events with nobody to show an error to. A full hard-limit
             // outcome stage leaves the card in its source stage and is logged (it is not dropped silently).
             try {
+                ItemOwnerService::assertCanEnter($target, $item->iam_user_id ? (int) $item->iam_user_id : null);
                 WipLimitService::guardEntry($target, fn () => Items::withoutGlobalScopes()->where('id', $item->id)->update([
                 'flow_stage_id'         => $target->id,
                 'checklist_state'       => null,
@@ -653,7 +710,7 @@ class ItemsService extends AbstractItemsService
                 'updated_at'            => $movedAt,
                 ]));
             } catch (ValidationException $e) {
-                Log::warning('[ItemsService::moveObjectToOutcomeStage] Target stage is at its hard WIP limit, card not moved.', [
+                Log::warning('[ItemsService::moveObjectToOutcomeStage] Target stage refused the card (hard WIP limit or owner required), card not moved.', [
                     'flow_item_id'  => $item->uuid,
                     'flow_stage_id' => $target->uuid,
                     'error'         => $e->getMessage(),
@@ -983,6 +1040,7 @@ class ItemsService extends AbstractItemsService
         $stage = Stages::withoutGlobalScopes()->where('id', $item->flow_stage_id)->first();
 
         if ($stage) {
+            ItemOwnerService::assertCanEnter($stage, $item->iam_user_id ? (int) $item->iam_user_id : null);
             WipLimitService::guardEntry($stage, fn () => $item->restore());
         } else {
             $item->restore();

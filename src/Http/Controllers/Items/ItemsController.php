@@ -158,6 +158,24 @@ class ItemsController extends AbstractController
     /**
      * Links a card to a record: { object_type, object_id (uuid) } (leo4#1243).
      */
+    /**
+     * Marks the card as blocked, with a reason (see ItemBlockService).
+     */
+    public function block(\NextDeveloper\Flow\Http\Requests\Items\ItemsBlockRequest $request, $itemsId)
+    {
+        $data = $request->validated();
+
+        return ResponsableFactory::makeResponse($this, \NextDeveloper\Flow\Services\ItemBlockService::block($itemsId, $data['reason_type'], $data['note'] ?? null));
+    }
+
+    /**
+     * Clears the blocked flag.
+     */
+    public function unblock($itemsId)
+    {
+        return ResponsableFactory::makeResponse($this, \NextDeveloper\Flow\Services\ItemBlockService::unblock($itemsId));
+    }
+
     public function link(\NextDeveloper\Flow\Http\Requests\Items\ItemsLinkRequest $request, $itemsId)
     {
         $data = $request->validated();

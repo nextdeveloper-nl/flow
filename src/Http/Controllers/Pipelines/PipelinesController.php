@@ -188,6 +188,15 @@ class PipelinesController extends AbstractController
     }
 
     /**
+     * Flow metrics of the board: throughput, lead / cycle time percentiles, blocked and unowned counts.
+     * ?days= sets the window of the percentiles (default 90).
+     */
+    public function metrics(Request $request, $pipelinesId)
+    {
+        return ResponsableFactory::makeResponse($this, PipelinesService::metrics($pipelinesId, (int) $request->query('days', 90)));
+    }
+
+    /**
      * Creates a pipeline + ordered stages without a campaign: from a config-defined template,
      * or blank for the given kind. Body: kind?, template_id?, name? (one of kind/template_id),
      * responsible_iam_user_id? (a member of the current account, leo4#1399).

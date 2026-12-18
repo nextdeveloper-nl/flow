@@ -67,6 +67,11 @@ class Pipelines extends Model
             // Sales team the pipeline's items are round-robined across, and the rotation cursor.
             'crm_sales_team_id',
             'last_assigned_iam_user_id',
+            // Hours a card may stay blocked before the owner is notified (null = no alert).
+            'blocked_alert_hours',
+            // Card age warning when a stage has no SLA (days in stage): attention / danger.
+            'age_attention_days',
+            'age_danger_days',
     ];
 
     /**
@@ -90,6 +95,9 @@ class Pipelines extends Model
      */
     protected $casts = [
     'id' => 'integer',
+    'blocked_alert_hours' => 'integer',
+    'age_attention_days' => 'integer',
+    'age_danger_days' => 'integer',
     'name' => 'string',
     'description' => 'string',
     'object_type' => 'string',

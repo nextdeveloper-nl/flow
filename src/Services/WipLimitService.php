@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use NextDeveloper\Flow\Database\Models\Items;
-use NextDeveloper\Flow\Database\Models\StageHistories;
 use NextDeveloper\Flow\Database\Models\Stages;
 
 /**
@@ -90,6 +89,7 @@ class WipLimitService
      * Cards that count against the limit: the active ones, i.e. not soft-deleted. This is the same set the
      * board shows (flow_items_perspective / buildBoard filter deleted_at IS NULL); flow_items has no archive flag.
      */
+    // Blocked cards are active cards: they STILL count toward the limit (a blocked card is still work in progress).
     public static function activeCount(int $stageId): int
     {
         return Items::withoutGlobalScopes()
@@ -225,12 +225,10 @@ class WipLimitService
 
         $window = self::SUGGESTION_WINDOW_DAYS;
 
-        $left = StageHistories::withoutGlobalScopes()
-            ->where('from_stage_id', $stage->id)
-            ->where('moved_at', '>=', now()->subDays($window))
-            ->count();
+        // Cards that left the stage per day (FlowMetricsService, real transitions only).
+        $throughput = FlowMetricsService::getStageThroughput((int) $stage->id, $window);
+        $left       = (int) round($throughput * $window);
 
-        $throughput = $left / $window;
         $suggested  = self::suggestionFor($throughput, (float) $stage->sla_days);
 
         if ($suggested === null) {

@@ -31,6 +31,9 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property $checklist
  * @property integer $wip_limit
  * @property string $wip_mode
+ * @property boolean $requires_owner
+ * @property boolean $sla_pauses_when_blocked
+ * @property boolean $is_work_start
  * @property boolean $is_active
  * @property \Carbon\Carbon $created_at
  * @property \Carbon\Carbon $updated_at
@@ -63,6 +66,9 @@ class Stages extends Model
             'checklist',
             'wip_limit',
             'wip_mode',
+            'requires_owner',
+            'sla_pauses_when_blocked',
+            'is_work_start',
             'is_active',
     ];
 
@@ -98,6 +104,9 @@ class Stages extends Model
     'checklist' => 'array',
     'wip_limit' => 'integer',
     'wip_mode' => 'string',
+    'requires_owner' => 'boolean',
+    'sla_pauses_when_blocked' => 'boolean',
+    'is_work_start' => 'boolean',
     'is_active' => 'boolean',
     'created_at' => 'datetime',
     'updated_at' => 'datetime',
