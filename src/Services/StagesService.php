@@ -90,6 +90,11 @@ class StagesService extends AbstractStagesService
      */
     private static function normalizeWipFields(array $data): array
     {
+        // requires_owner has its own DDL (ownership); drop it too until that has run.
+        if (!ItemOwnerService::stageColumnExists()) {
+            unset($data['requires_owner']);
+        }
+
         if (!WipLimitService::columnsExist()) {
             unset($data['wip_limit'], $data['wip_mode']);
 

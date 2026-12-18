@@ -15,6 +15,7 @@ CREATE TABLE flow_stages (
     checklist         json, -- Checklist definition for this stage. Array of {key, label, required}. Completion state is tracked on flow_items.checklist_state.
     wip_limit         integer, -- Max active cards in this stage at once (WIP limit). NULL = no limit. Not the SLA.
     wip_mode          text NOT NULL DEFAULT 'soft', -- soft = warn when exceeded, hard = reject entering a full stage.
+    requires_owner    boolean NOT NULL DEFAULT false, -- A card without an owner cannot enter this stage.
     is_active         boolean NOT NULL DEFAULT true,
     created_at        timestamp with time zone NOT NULL DEFAULT now(),
     updated_at        timestamp with time zone NOT NULL DEFAULT now(),
