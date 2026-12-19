@@ -348,6 +348,25 @@ class PipelinesService extends AbstractPipelinesService
     }
 
     /**
+     * Burndown, burnup and velocity of a project pipeline (see ProjectProgressService). Read through the scoped
+     * model, so only a pipeline the caller can see is measured; only project pipelines have these charts.
+     */
+    public static function progress(string $pipelineUuid, int $days = 30): array
+    {
+        $pipeline = Pipelines::where('uuid', $pipelineUuid)->first();
+
+        if (!$pipeline) {
+            throw new NotAllowedException('We cannot find this pipeline.');
+        }
+
+        if ($pipeline->kind !== self::KIND_PROJECT) {
+            throw new NotAllowedException('Burndown and velocity are only for project pipelines.');
+        }
+
+        return ProjectProgressService::forPipeline($pipeline, max(1, min($days, 365)));
+    }
+
+    /**
      * Drops every cached board snapshot of a pipeline (all accounts) by bumping the pipeline's
      * snapshot version; the old entries are no longer addressable and expire by TTL.
      * Called from the services that write items, stages and pipelines.

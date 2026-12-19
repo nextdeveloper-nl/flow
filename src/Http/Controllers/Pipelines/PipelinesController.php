@@ -197,6 +197,15 @@ class PipelinesController extends AbstractController
     }
 
     /**
+     * Burndown, burnup and weekly velocity of a project board, from the server's own history.
+     * ?days= sets the length of the daily series (default 30, max 365).
+     */
+    public function progress(Request $request, $pipelinesId)
+    {
+        return ResponsableFactory::makeResponse($this, PipelinesService::progress($pipelinesId, (int) $request->query('days', 30)));
+    }
+
+    /**
      * Creates a pipeline + ordered stages without a campaign: from a config-defined template,
      * or blank for the given kind. Body: kind?, template_id?, name? (one of kind/template_id),
      * responsible_iam_user_id? (a member of the current account, leo4#1399).
