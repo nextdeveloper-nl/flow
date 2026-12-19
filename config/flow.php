@@ -31,18 +31,19 @@ return [
         ],
 
         'customer-onboarding' => [
-            'name'          => 'Customer Onboarding',
-            'description'   => 'Post-sale activation flow from signed contract to fully live customer.',
+            'name'          => 'Customer onboarding',
+            'description'   => 'From handoff to a live customer: kickoff, setup, training and go-live.',
             'icon'          => '🚀',
             'campaign_type' => null,
             'kind'          => 'project',
             'stages'        => [
-                ['name' => 'Signed',            'color' => '#6366f1', 'probability' => 100, 'sla_days' => 3,  'is_won' => false, 'is_lost' => false, 'description' => 'Contract signed, onboarding begins.'],
-                ['name' => 'Kickoff Scheduled', 'color' => '#60a5fa', 'probability' => 100, 'sla_days' => 7,  'is_won' => false, 'is_lost' => false, 'description' => 'Kickoff call has been booked with the customer.'],
-                ['name' => 'Implementation',    'color' => '#f59e0b', 'probability' => 100, 'sla_days' => 30, 'is_won' => false, 'is_lost' => false, 'description' => 'Product is being set up and configured.'],
-                ['name' => 'Training',          'color' => '#818cf8', 'probability' => 100, 'sla_days' => 14, 'is_won' => false, 'is_lost' => false, 'description' => 'Customer team is being trained on the platform.'],
-                ['name' => 'Live',              'color' => '#22c55e', 'probability' => 100, 'sla_days' => null, 'is_won' => true,  'is_lost' => false, 'description' => 'Customer is fully live and active.'],
-                ['name' => 'Churned',           'color' => '#ef4444', 'probability' => 0,   'sla_days' => null, 'is_won' => false, 'is_lost' => true,  'description' => 'Customer cancelled or did not activate.'],
+                ['name' => 'Handoff',     'color' => '#94a3b8', 'probability' => 0, 'sla_days' => 3, 'is_won' => false, 'is_lost' => false, 'description' => 'Sales hands the signed customer over to onboarding.'],
+                ['name' => 'Kickoff',     'color' => '#60a5fa', 'probability' => 0, 'sla_days' => 7, 'is_won' => false, 'is_lost' => false, 'description' => 'Kickoff with the customer is planned or held.'],
+                ['name' => 'Setup',       'color' => '#f59e0b', 'probability' => 0, 'sla_days' => 21, 'is_won' => false, 'is_lost' => false, 'is_work_start' => true, 'description' => 'The customer account and integrations are being set up.'],
+                ['name' => 'Training',    'color' => '#818cf8', 'probability' => 0, 'sla_days' => 14, 'is_won' => false, 'is_lost' => false, 'description' => 'The customer team is being trained.'],
+                ['name' => 'Go-live',     'color' => '#f97316', 'probability' => 0, 'sla_days' => 7, 'is_won' => false, 'is_lost' => false, 'description' => 'Final checks and switch to live use.'],
+                ['name' => 'Success',     'color' => '#22c55e', 'probability' => 0, 'sla_days' => null, 'is_won' => true, 'is_lost' => false, 'description' => 'The customer is live.'],
+                ['name' => 'Fail',        'color' => '#ef4444', 'probability' => 0, 'sla_days' => null, 'is_won' => false, 'is_lost' => true, 'description' => 'The onboarding was stopped or the customer left.'],
             ],
         ],
 
@@ -188,6 +189,54 @@ return [
             ],
         ],
         // Blank starting points, one per kind (leo4#1241). Not offered on the campaign path.
+        'software-implementation' => [
+            'name'          => 'Software implementation',
+            'description'   => 'Discovery to launch for a software or integration project.',
+            'icon'          => '💻',
+            'campaign_type' => null,
+            'kind'          => 'project',
+            'stages'        => [
+                ['name' => 'Discovery',   'color' => '#94a3b8', 'probability' => 0, 'sla_days' => 14, 'is_won' => false, 'is_lost' => false, 'description' => 'Requirements and scope are being gathered.'],
+                ['name' => 'Design',      'color' => '#60a5fa', 'probability' => 0, 'sla_days' => 14, 'is_won' => false, 'is_lost' => false, 'is_work_start' => true, 'description' => 'The solution is being designed.'],
+                ['name' => 'Build',       'color' => '#f59e0b', 'probability' => 0, 'sla_days' => 30, 'is_won' => false, 'is_lost' => false, 'description' => 'The solution is being built.'],
+                ['name' => 'Test',        'color' => '#a78bfa', 'probability' => 0, 'sla_days' => 14, 'is_won' => false, 'is_lost' => false, 'description' => 'The solution is being tested.'],
+                ['name' => 'Launch',      'color' => '#f97316', 'probability' => 0, 'sla_days' => 7, 'is_won' => false, 'is_lost' => false, 'description' => 'Release and handover to the customer.'],
+                ['name' => 'Success',     'color' => '#22c55e', 'probability' => 0, 'sla_days' => null, 'is_won' => true, 'is_lost' => false, 'description' => 'Launched and accepted.'],
+                ['name' => 'Fail',        'color' => '#ef4444', 'probability' => 0, 'sla_days' => null, 'is_won' => false, 'is_lost' => true, 'description' => 'The project was stopped.'],
+            ],
+        ],
+
+        'consulting-engagement' => [
+            'name'          => 'Consulting engagement',
+            'description'   => 'A client engagement from discovery to a closed deliverable.',
+            'icon'          => '🧭',
+            'campaign_type' => null,
+            'kind'          => 'project',
+            'stages'        => [
+                ['name' => 'Discovery',   'color' => '#94a3b8', 'probability' => 0, 'sla_days' => 10, 'is_won' => false, 'is_lost' => false, 'description' => 'The client situation and goals are being understood.'],
+                ['name' => 'Planning',    'color' => '#60a5fa', 'probability' => 0, 'sla_days' => 10, 'is_won' => false, 'is_lost' => false, 'description' => 'Scope, plan and team are agreed.'],
+                ['name' => 'Delivery',    'color' => '#f59e0b', 'probability' => 0, 'sla_days' => 30, 'is_won' => false, 'is_lost' => false, 'is_work_start' => true, 'description' => 'The work is being delivered.'],
+                ['name' => 'Review',      'color' => '#a78bfa', 'probability' => 0, 'sla_days' => 7, 'is_won' => false, 'is_lost' => false, 'description' => 'The client reviews the results.'],
+                ['name' => 'Close',       'color' => '#f97316', 'probability' => 0, 'sla_days' => 5, 'is_won' => false, 'is_lost' => false, 'description' => 'Final report, invoice and handover.'],
+                ['name' => 'Success',     'color' => '#22c55e', 'probability' => 0, 'sla_days' => null, 'is_won' => true, 'is_lost' => false, 'description' => 'Delivered and accepted.'],
+                ['name' => 'Fail',        'color' => '#ef4444', 'probability' => 0, 'sla_days' => null, 'is_won' => false, 'is_lost' => true, 'description' => 'The engagement ended without delivery.'],
+            ],
+        ],
+
+        'simple-board' => [
+            'name'          => 'Simple',
+            'description'   => 'Four columns for small projects: to do, doing, success and fail.',
+            'icon'          => '✅',
+            'campaign_type' => null,
+            'kind'          => 'project',
+            'stages'        => [
+                ['name' => 'To do',       'color' => '#94a3b8', 'probability' => 0, 'sla_days' => null, 'is_won' => false, 'is_lost' => false, 'description' => 'Not started yet.'],
+                ['name' => 'Doing',       'color' => '#f59e0b', 'probability' => 0, 'sla_days' => null, 'is_won' => false, 'is_lost' => false, 'is_work_start' => true, 'description' => 'Being worked on.'],
+                ['name' => 'Success',     'color' => '#22c55e', 'probability' => 0, 'sla_days' => null, 'is_won' => true, 'is_lost' => false, 'description' => 'Finished.'],
+                ['name' => 'Fail',        'color' => '#ef4444', 'probability' => 0, 'sla_days' => null, 'is_won' => false, 'is_lost' => true, 'description' => 'Dropped.'],
+            ],
+        ],
+
         'blank-sales' => [
             'name'          => 'Blank sales pipeline',
             'description'   => 'Start from three stages and shape the sales process yourself.',
