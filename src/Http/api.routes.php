@@ -165,26 +165,10 @@ Route::prefix('item-values')->group(
     }
 );
 
-Route::prefix('stage-history')->group(
-    function () {
-        Route::get('/', 'StageHistory\StageHistoryController@index');
-        Route::get('/actions', 'StageHistory\StageHistoryController@getActions');
-
-        Route::get('{flow_stage_history}/tags ', 'StageHistory\StageHistoryController@tags');
-        Route::post('{flow_stage_history}/tags ', 'StageHistory\StageHistoryController@saveTags');
-        Route::get('{flow_stage_history}/addresses ', 'StageHistory\StageHistoryController@addresses');
-        Route::post('{flow_stage_history}/addresses ', 'StageHistory\StageHistoryController@saveAddresses');
-
-        Route::get('/{flow_stage_history}/{subObjects}', 'StageHistory\StageHistoryController@relatedObjects');
-        Route::get('/{flow_stage_history}', 'StageHistory\StageHistoryController@show');
-
-        Route::post('/', 'StageHistory\StageHistoryController@store');
-        Route::post('/{flow_stage_history}/do/{action}', 'StageHistory\StageHistoryController@doAction');
-
-        Route::patch('/{flow_stage_history}', 'StageHistory\StageHistoryController@update');
-        Route::delete('/{flow_stage_history}', 'StageHistory\StageHistoryController@destroy');
-    }
-);
+// The stage-history routes are intentionally not registered. flow_stage_history has no iam_account_id,
+// so AuthorizationScope cannot limit it to the caller's account and an HTTP list or show would expose
+// other accounts' history. The history is an audit log written by StageEventService and read through the
+// pipeline metrics and progress endpoints. Add an account column or scope before exposing it.
 
 Route::prefix('item-watchers')->group(
     function () {
