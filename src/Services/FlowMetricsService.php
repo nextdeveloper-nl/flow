@@ -208,12 +208,26 @@ class FlowMetricsService
             ->where('flow_pipeline_id', $pipeline->id)
             ->when(StageEventService::columnsExist(), fn ($q) => $q->where('is_backfilled', false));
 
-        // First entry into the done stage, per card, inside the window (throughput uses the last 4 weeks of it).
-        $done = $doneIds
-            ? $base()->whereIn('to_stage_id', $doneIds)
+        // Cards that are in a done stage right now. A card moved back out (e.g. to Review) is no longer
+        // finished, so it drops out of throughput, lead time and cycle time until it is done again.
+        $currentlyDone = $doneIds
+            ? DB::table('flow_items')
+                ->where('flow_pipeline_id', $pipeline->id)
+                ->whereNull('deleted_at')
+                ->whereIn('flow_stage_id', $doneIds)
+                ->pluck('id')
+                ->all()
+            : [];
+
+        // Latest entry into the done stage, per currently done card, inside the window
+        // (throughput uses the last 4 weeks of it). The latest entry, not the first, so a card
+        // that was reopened and finished again counts on its new completion date.
+        $done = $currentlyDone
+            ? $base()->whereIn('flow_item_id', $currentlyDone)
+                ->whereIn('to_stage_id', $doneIds)
                 ->groupBy('flow_item_id')
-                ->havingRaw('min(moved_at) >= ?', [$now->copy()->subDays(max($days, 28))])
-                ->selectRaw('flow_item_id, min(moved_at) as done_at')
+                ->havingRaw('max(moved_at) >= ?', [$now->copy()->subDays(max($days, 28))])
+                ->selectRaw('flow_item_id, max(moved_at) as done_at')
                 ->pluck('done_at', 'flow_item_id')
                 ->all()
             : [];
