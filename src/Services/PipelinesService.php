@@ -7,6 +7,7 @@ use Illuminate\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use NextDeveloper\Commons\Common\Cache\CacheHelper;
 use NextDeveloper\Commons\Helpers\DatabaseHelper;
 use NextDeveloper\Commons\Database\GlobalScopes\LimitScope;
@@ -216,7 +217,13 @@ class PipelinesService extends AbstractPipelinesService
         $userId    = UserHelper::me()->id;
         $responsibleId = self::resolveResponsible($responsibleUuid, $accountId);
 
-        return DB::transaction(function () use ($template, $name, $kind, $accountId, $userId, $responsibleId) {
+        // Optional stage flags of a template are copied only once their DDL has run (see templateStageFlags).
+        $stageFlagColumns = [
+            'is_work_start'  => Schema::hasColumn('flow_stages', 'is_work_start'),
+            'requires_owner' => Schema::hasColumn('flow_stages', 'requires_owner'),
+        ];
+
+        return DB::transaction(function () use ($template, $name, $kind, $accountId, $userId, $responsibleId, $stageFlagColumns) {
             $pipeline = Pipelines::create([
                 'name'           => $name ?? $template['name'],
                 'description'    => $template['description'],
@@ -243,7 +250,7 @@ class PipelinesService extends AbstractPipelinesService
                     'is_lost'          => $stage['is_lost'],
                     'checklist'        => null,
                     'is_active'        => true,
-                ]);
+                ] + self::templateStageFlags($stage, $stageFlagColumns));
             }
 
             return $pipeline->fresh();
@@ -251,6 +258,27 @@ class PipelinesService extends AbstractPipelinesService
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE
+
+    /**
+     * The optional Kanban flags a template stage may carry (is_work_start, requires_owner). A flag is copied only
+     * when the template sets it and its column exists, so a template never breaks stage creation before the DDL
+     * (schemas/changes/2026_12_20 and 2026_12_22) has run. Pure, so it is unit-tested.
+     *
+     * @param array<string, mixed>  $stage   one stage of a template
+     * @param array<string, bool>   $columns which flag columns exist on flow_stages
+     */
+    public static function templateStageFlags(array $stage, array $columns): array
+    {
+        $flags = [];
+
+        foreach (['is_work_start', 'requires_owner'] as $flag) {
+            if (!empty($columns[$flag]) && array_key_exists($flag, $stage)) {
+                $flags[$flag] = (bool) $stage[$flag];
+            }
+        }
+
+        return $flags;
+    }
 
     public const KIND_SALES = 'sales';
     public const KIND_MARKETING = 'marketing';
