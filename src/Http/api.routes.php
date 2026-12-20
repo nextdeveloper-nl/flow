@@ -28,10 +28,10 @@ Route::prefix('pipelines')->group(
         // How many deals would follow a (new) responsible person, before the panel saves it (leo4#1534).
         Route::get('/{flow_pipelines}/responsible-assignment', 'Pipelines\PipelinesController@responsibleAssignment');
 
-        Route::get('{flow_pipelines}/tags ', 'Pipelines\PipelinesController@tags');
-        Route::post('{flow_pipelines}/tags ', 'Pipelines\PipelinesController@saveTags');
-        Route::get('{flow_pipelines}/addresses ', 'Pipelines\PipelinesController@addresses');
-        Route::post('{flow_pipelines}/addresses ', 'Pipelines\PipelinesController@saveAddresses');
+        Route::get('{flow_pipelines}/tags', 'Pipelines\PipelinesController@tags');
+        Route::post('{flow_pipelines}/tags', 'Pipelines\PipelinesController@saveTags');
+        Route::get('{flow_pipelines}/addresses', 'Pipelines\PipelinesController@addresses');
+        Route::post('{flow_pipelines}/addresses', 'Pipelines\PipelinesController@saveAddresses');
 
         Route::get('/{flow_pipelines}/{subObjects}', 'Pipelines\PipelinesController@relatedObjects');
         Route::get('/{flow_pipelines}', 'Pipelines\PipelinesController@show');
@@ -55,10 +55,10 @@ Route::prefix('stages')->group(
         // Suggested WIP limit from the last 30 days (empty when there is no SLA / history).
         Route::get('/{flow_stages}/wip-suggestion', 'Stages\StagesController@wipSuggestion');
 
-        Route::get('{flow_stages}/tags ', 'Stages\StagesController@tags');
-        Route::post('{flow_stages}/tags ', 'Stages\StagesController@saveTags');
-        Route::get('{flow_stages}/addresses ', 'Stages\StagesController@addresses');
-        Route::post('{flow_stages}/addresses ', 'Stages\StagesController@saveAddresses');
+        Route::get('{flow_stages}/tags', 'Stages\StagesController@tags');
+        Route::post('{flow_stages}/tags', 'Stages\StagesController@saveTags');
+        Route::get('{flow_stages}/addresses', 'Stages\StagesController@addresses');
+        Route::post('{flow_stages}/addresses', 'Stages\StagesController@saveAddresses');
 
         Route::get('/{flow_stages}/{subObjects}', 'Stages\StagesController@relatedObjects');
         Route::get('/{flow_stages}', 'Stages\StagesController@show');
@@ -86,10 +86,10 @@ Route::prefix('items')->group(
         // Debug mode: one card's stage moves, automation runs and why they failed (panel-v6.2#415).
         Route::get('/{flow_items}/debug', 'Items\ItemsController@debug');
 
-        Route::get('{flow_items}/tags ', 'Items\ItemsController@tags');
-        Route::post('{flow_items}/tags ', 'Items\ItemsController@saveTags');
-        Route::get('{flow_items}/addresses ', 'Items\ItemsController@addresses');
-        Route::post('{flow_items}/addresses ', 'Items\ItemsController@saveAddresses');
+        Route::get('{flow_items}/tags', 'Items\ItemsController@tags');
+        Route::post('{flow_items}/tags', 'Items\ItemsController@saveTags');
+        Route::get('{flow_items}/addresses', 'Items\ItemsController@addresses');
+        Route::post('{flow_items}/addresses', 'Items\ItemsController@saveAddresses');
 
         Route::get('/{flow_items}/{subObjects}', 'Items\ItemsController@relatedObjects');
         Route::get('/{flow_items}', 'Items\ItemsController@show');
@@ -107,10 +107,10 @@ Route::prefix('columns')->group(
         Route::get('/', 'Columns\ColumnsController@index');
         Route::get('/actions', 'Columns\ColumnsController@getActions');
 
-        Route::get('{flow_columns}/tags ', 'Columns\ColumnsController@tags');
-        Route::post('{flow_columns}/tags ', 'Columns\ColumnsController@saveTags');
-        Route::get('{flow_columns}/addresses ', 'Columns\ColumnsController@addresses');
-        Route::post('{flow_columns}/addresses ', 'Columns\ColumnsController@saveAddresses');
+        Route::get('{flow_columns}/tags', 'Columns\ColumnsController@tags');
+        Route::post('{flow_columns}/tags', 'Columns\ColumnsController@saveTags');
+        Route::get('{flow_columns}/addresses', 'Columns\ColumnsController@addresses');
+        Route::post('{flow_columns}/addresses', 'Columns\ColumnsController@saveAddresses');
 
         Route::get('/{flow_columns}/{subObjects}', 'Columns\ColumnsController@relatedObjects');
         Route::get('/{flow_columns}', 'Columns\ColumnsController@show');
@@ -128,10 +128,10 @@ Route::prefix('stage-required-columns')->group(
         Route::get('/', 'StageRequiredColumns\StageRequiredColumnsController@index');
         Route::get('/actions', 'StageRequiredColumns\StageRequiredColumnsController@getActions');
 
-        Route::get('{flow_stage_required_columns}/tags ', 'StageRequiredColumns\StageRequiredColumnsController@tags');
-        Route::post('{flow_stage_required_columns}/tags ', 'StageRequiredColumns\StageRequiredColumnsController@saveTags');
-        Route::get('{flow_stage_required_columns}/addresses ', 'StageRequiredColumns\StageRequiredColumnsController@addresses');
-        Route::post('{flow_stage_required_columns}/addresses ', 'StageRequiredColumns\StageRequiredColumnsController@saveAddresses');
+        Route::get('{flow_stage_required_columns}/tags', 'StageRequiredColumns\StageRequiredColumnsController@tags');
+        Route::post('{flow_stage_required_columns}/tags', 'StageRequiredColumns\StageRequiredColumnsController@saveTags');
+        Route::get('{flow_stage_required_columns}/addresses', 'StageRequiredColumns\StageRequiredColumnsController@addresses');
+        Route::post('{flow_stage_required_columns}/addresses', 'StageRequiredColumns\StageRequiredColumnsController@saveAddresses');
 
         Route::get('/{flow_stage_required_columns}/{subObjects}', 'StageRequiredColumns\StageRequiredColumnsController@relatedObjects');
         Route::get('/{flow_stage_required_columns}', 'StageRequiredColumns\StageRequiredColumnsController@show');
@@ -149,10 +149,10 @@ Route::prefix('item-values')->group(
         Route::get('/', 'ItemValues\ItemValuesController@index');
         Route::get('/actions', 'ItemValues\ItemValuesController@getActions');
 
-        Route::get('{flow_item_values}/tags ', 'ItemValues\ItemValuesController@tags');
-        Route::post('{flow_item_values}/tags ', 'ItemValues\ItemValuesController@saveTags');
-        Route::get('{flow_item_values}/addresses ', 'ItemValues\ItemValuesController@addresses');
-        Route::post('{flow_item_values}/addresses ', 'ItemValues\ItemValuesController@saveAddresses');
+        Route::get('{flow_item_values}/tags', 'ItemValues\ItemValuesController@tags');
+        Route::post('{flow_item_values}/tags', 'ItemValues\ItemValuesController@saveTags');
+        Route::get('{flow_item_values}/addresses', 'ItemValues\ItemValuesController@addresses');
+        Route::post('{flow_item_values}/addresses', 'ItemValues\ItemValuesController@saveAddresses');
 
         Route::get('/{flow_item_values}/{subObjects}', 'ItemValues\ItemValuesController@relatedObjects');
         Route::get('/{flow_item_values}', 'ItemValues\ItemValuesController@show');
@@ -175,10 +175,10 @@ Route::prefix('item-watchers')->group(
         Route::get('/', 'ItemWatchers\ItemWatchersController@index');
         Route::get('/actions', 'ItemWatchers\ItemWatchersController@getActions');
 
-        Route::get('{flow_item_watchers}/tags ', 'ItemWatchers\ItemWatchersController@tags');
-        Route::post('{flow_item_watchers}/tags ', 'ItemWatchers\ItemWatchersController@saveTags');
-        Route::get('{flow_item_watchers}/addresses ', 'ItemWatchers\ItemWatchersController@addresses');
-        Route::post('{flow_item_watchers}/addresses ', 'ItemWatchers\ItemWatchersController@saveAddresses');
+        Route::get('{flow_item_watchers}/tags', 'ItemWatchers\ItemWatchersController@tags');
+        Route::post('{flow_item_watchers}/tags', 'ItemWatchers\ItemWatchersController@saveTags');
+        Route::get('{flow_item_watchers}/addresses', 'ItemWatchers\ItemWatchersController@addresses');
+        Route::post('{flow_item_watchers}/addresses', 'ItemWatchers\ItemWatchersController@saveAddresses');
 
         Route::get('/{flow_item_watchers}/{subObjects}', 'ItemWatchers\ItemWatchersController@relatedObjects');
         Route::get('/{flow_item_watchers}', 'ItemWatchers\ItemWatchersController@show');
@@ -196,10 +196,10 @@ Route::prefix('automations')->group(
         Route::get('/', 'Automations\AutomationsController@index');
         Route::get('/actions', 'Automations\AutomationsController@getActions');
 
-        Route::get('{flow_automations}/tags ', 'Automations\AutomationsController@tags');
-        Route::post('{flow_automations}/tags ', 'Automations\AutomationsController@saveTags');
-        Route::get('{flow_automations}/addresses ', 'Automations\AutomationsController@addresses');
-        Route::post('{flow_automations}/addresses ', 'Automations\AutomationsController@saveAddresses');
+        Route::get('{flow_automations}/tags', 'Automations\AutomationsController@tags');
+        Route::post('{flow_automations}/tags', 'Automations\AutomationsController@saveTags');
+        Route::get('{flow_automations}/addresses', 'Automations\AutomationsController@addresses');
+        Route::post('{flow_automations}/addresses', 'Automations\AutomationsController@saveAddresses');
 
         Route::get('/{flow_automations}/{subObjects}', 'Automations\AutomationsController@relatedObjects');
         Route::get('/{flow_automations}', 'Automations\AutomationsController@show');
@@ -217,10 +217,10 @@ Route::prefix('stage-history-perspective')->group(
         Route::get('/', 'StageHistoryPerspective\StageHistoryPerspectiveController@index');
         Route::get('/actions', 'StageHistoryPerspective\StageHistoryPerspectiveController@getActions');
 
-        Route::get('{flow_stage_history_perspective}/tags ', 'StageHistoryPerspective\StageHistoryPerspectiveController@tags');
-        Route::post('{flow_stage_history_perspective}/tags ', 'StageHistoryPerspective\StageHistoryPerspectiveController@saveTags');
-        Route::get('{flow_stage_history_perspective}/addresses ', 'StageHistoryPerspective\StageHistoryPerspectiveController@addresses');
-        Route::post('{flow_stage_history_perspective}/addresses ', 'StageHistoryPerspective\StageHistoryPerspectiveController@saveAddresses');
+        Route::get('{flow_stage_history_perspective}/tags', 'StageHistoryPerspective\StageHistoryPerspectiveController@tags');
+        Route::post('{flow_stage_history_perspective}/tags', 'StageHistoryPerspective\StageHistoryPerspectiveController@saveTags');
+        Route::get('{flow_stage_history_perspective}/addresses', 'StageHistoryPerspective\StageHistoryPerspectiveController@addresses');
+        Route::post('{flow_stage_history_perspective}/addresses', 'StageHistoryPerspective\StageHistoryPerspectiveController@saveAddresses');
 
         Route::get('/{flow_stage_history_perspective}/{subObjects}', 'StageHistoryPerspective\StageHistoryPerspectiveController@relatedObjects');
         Route::get('/{flow_stage_history_perspective}', 'StageHistoryPerspective\StageHistoryPerspectiveController@show');
@@ -238,10 +238,10 @@ Route::prefix('pipelines-perspective')->group(
         Route::get('/', 'PipelinesPerspective\PipelinesPerspectiveController@index');
         Route::get('/actions', 'PipelinesPerspective\PipelinesPerspectiveController@getActions');
 
-        Route::get('{flow_pipelines_perspective}/tags ', 'PipelinesPerspective\PipelinesPerspectiveController@tags');
-        Route::post('{flow_pipelines_perspective}/tags ', 'PipelinesPerspective\PipelinesPerspectiveController@saveTags');
-        Route::get('{flow_pipelines_perspective}/addresses ', 'PipelinesPerspective\PipelinesPerspectiveController@addresses');
-        Route::post('{flow_pipelines_perspective}/addresses ', 'PipelinesPerspective\PipelinesPerspectiveController@saveAddresses');
+        Route::get('{flow_pipelines_perspective}/tags', 'PipelinesPerspective\PipelinesPerspectiveController@tags');
+        Route::post('{flow_pipelines_perspective}/tags', 'PipelinesPerspective\PipelinesPerspectiveController@saveTags');
+        Route::get('{flow_pipelines_perspective}/addresses', 'PipelinesPerspective\PipelinesPerspectiveController@addresses');
+        Route::post('{flow_pipelines_perspective}/addresses', 'PipelinesPerspective\PipelinesPerspectiveController@saveAddresses');
 
         Route::get('/{flow_pipelines_perspective}/{subObjects}', 'PipelinesPerspective\PipelinesPerspectiveController@relatedObjects');
         Route::get('/{flow_pipelines_perspective}', 'PipelinesPerspective\PipelinesPerspectiveController@show');
@@ -259,10 +259,10 @@ Route::prefix('items-perspective')->group(
         Route::get('/', 'ItemsPerspective\ItemsPerspectiveController@index');
         Route::get('/actions', 'ItemsPerspective\ItemsPerspectiveController@getActions');
 
-        Route::get('{flow_items_perspective}/tags ', 'ItemsPerspective\ItemsPerspectiveController@tags');
-        Route::post('{flow_items_perspective}/tags ', 'ItemsPerspective\ItemsPerspectiveController@saveTags');
-        Route::get('{flow_items_perspective}/addresses ', 'ItemsPerspective\ItemsPerspectiveController@addresses');
-        Route::post('{flow_items_perspective}/addresses ', 'ItemsPerspective\ItemsPerspectiveController@saveAddresses');
+        Route::get('{flow_items_perspective}/tags', 'ItemsPerspective\ItemsPerspectiveController@tags');
+        Route::post('{flow_items_perspective}/tags', 'ItemsPerspective\ItemsPerspectiveController@saveTags');
+        Route::get('{flow_items_perspective}/addresses', 'ItemsPerspective\ItemsPerspectiveController@addresses');
+        Route::post('{flow_items_perspective}/addresses', 'ItemsPerspective\ItemsPerspectiveController@saveAddresses');
 
         Route::get('/{flow_items_perspective}/{subObjects}', 'ItemsPerspective\ItemsPerspectiveController@relatedObjects');
         Route::get('/{flow_items_perspective}', 'ItemsPerspective\ItemsPerspectiveController@show');
@@ -280,10 +280,10 @@ Route::prefix('item-values-perspective')->group(
         Route::get('/', 'ItemValuesPerspective\ItemValuesPerspectiveController@index');
         Route::get('/actions', 'ItemValuesPerspective\ItemValuesPerspectiveController@getActions');
 
-        Route::get('{flow_item_values_perspective}/tags ', 'ItemValuesPerspective\ItemValuesPerspectiveController@tags');
-        Route::post('{flow_item_values_perspective}/tags ', 'ItemValuesPerspective\ItemValuesPerspectiveController@saveTags');
-        Route::get('{flow_item_values_perspective}/addresses ', 'ItemValuesPerspective\ItemValuesPerspectiveController@addresses');
-        Route::post('{flow_item_values_perspective}/addresses ', 'ItemValuesPerspective\ItemValuesPerspectiveController@saveAddresses');
+        Route::get('{flow_item_values_perspective}/tags', 'ItemValuesPerspective\ItemValuesPerspectiveController@tags');
+        Route::post('{flow_item_values_perspective}/tags', 'ItemValuesPerspective\ItemValuesPerspectiveController@saveTags');
+        Route::get('{flow_item_values_perspective}/addresses', 'ItemValuesPerspective\ItemValuesPerspectiveController@addresses');
+        Route::post('{flow_item_values_perspective}/addresses', 'ItemValuesPerspective\ItemValuesPerspectiveController@saveAddresses');
 
         Route::get('/{flow_item_values_perspective}/{subObjects}', 'ItemValuesPerspective\ItemValuesPerspectiveController@relatedObjects');
         Route::get('/{flow_item_values_perspective}', 'ItemValuesPerspective\ItemValuesPerspectiveController@show');
@@ -301,10 +301,10 @@ Route::prefix('stages-perspective')->group(
         Route::get('/', 'StagesPerspective\StagesPerspectiveController@index');
         Route::get('/actions', 'StagesPerspective\StagesPerspectiveController@getActions');
 
-        Route::get('{flow_stages_perspective}/tags ', 'StagesPerspective\StagesPerspectiveController@tags');
-        Route::post('{flow_stages_perspective}/tags ', 'StagesPerspective\StagesPerspectiveController@saveTags');
-        Route::get('{flow_stages_perspective}/addresses ', 'StagesPerspective\StagesPerspectiveController@addresses');
-        Route::post('{flow_stages_perspective}/addresses ', 'StagesPerspective\StagesPerspectiveController@saveAddresses');
+        Route::get('{flow_stages_perspective}/tags', 'StagesPerspective\StagesPerspectiveController@tags');
+        Route::post('{flow_stages_perspective}/tags', 'StagesPerspective\StagesPerspectiveController@saveTags');
+        Route::get('{flow_stages_perspective}/addresses', 'StagesPerspective\StagesPerspectiveController@addresses');
+        Route::post('{flow_stages_perspective}/addresses', 'StagesPerspective\StagesPerspectiveController@saveAddresses');
 
         Route::get('/{flow_stages_perspective}/{subObjects}', 'StagesPerspective\StagesPerspectiveController@relatedObjects');
         Route::get('/{flow_stages_perspective}', 'StagesPerspective\StagesPerspectiveController@show');
