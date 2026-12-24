@@ -104,8 +104,10 @@ class ItemsService extends AbstractItemsService
         };
 
         // WIP limit: a new card enters its stage. The count check and the insert share the stage row lock.
+        // By id or uuid: system callers (the lead importer) pass the integer id, because a uuid would be resolved
+        // through their authorization scope and miss another account's stage.
         $entryStage = !empty($data['flow_stage_id'])
-            ? Stages::withoutGlobalScopes()->where('uuid', $data['flow_stage_id'])->first()
+            ? Stages::withoutGlobalScopes()->where(self::refColumn($data['flow_stage_id']), $data['flow_stage_id'])->first()
             : null;
 
         if ($entryStage) {
@@ -134,7 +136,10 @@ class ItemsService extends AbstractItemsService
         self::syncOpportunityOutcome($item, $stage);
 
         if ($slaBreachedAt) {
-            $item = parent::update($item->uuid, ['sla_breached_at' => $slaBreachedAt]);
+            // By id, not through parent::update(): that looks the item up by uuid through the caller's authorization
+            // scope, which a system caller (the lead importer) creating another account's card does not pass.
+            Items::withoutGlobalScopes()->whereKey($item->id)->update(['sla_breached_at' => $slaBreachedAt]);
+            $item = $item->fresh();
         }
 
         StageEventService::record($item, null, (int) $item->flow_stage_id, $item->iam_user_id ? (int) $item->iam_user_id : null);
@@ -196,7 +201,7 @@ class ItemsService extends AbstractItemsService
 
         if (array_key_exists('flow_stage_id', $data)) {
             $stage = Stages::withoutGlobalScopes()
-                ->where('uuid', $data['flow_stage_id'])
+                ->where(self::refColumn($data['flow_stage_id']), $data['flow_stage_id'])
                 ->first();
 
             if (!$stage) {
@@ -341,12 +346,21 @@ class ItemsService extends AbstractItemsService
      * observers and authorization checks do not block this system-side sync.
      */
     /**
+     * The column a pipeline/stage reference is matched on: an integer (or a string of digits) is the row id, anything
+     * else the uuid. Callers send either: the API the uuid, system callers the id.
+     */
+    public static function refColumn(mixed $ref): string
+    {
+        return is_int($ref) || (is_string($ref) && ctype_digit($ref)) ? 'id' : 'uuid';
+    }
+
+    /**
      * Object-less cards exist only on custom pipelines and always have a title.
      */
     private static function assertObjectlessAllowed($pipelineRef, ?string $title): void
     {
         $pipeline = $pipelineRef === null ? null : \NextDeveloper\Flow\Database\Models\Pipelines::withoutGlobalScopes()
-            ->where(is_numeric($pipelineRef) ? 'id' : 'uuid', $pipelineRef)
+            ->where(self::refColumn($pipelineRef), $pipelineRef)
             ->first();
 
         if (!$pipeline || $pipeline->kind !== 'custom') {
