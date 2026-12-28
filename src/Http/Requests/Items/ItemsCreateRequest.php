@@ -17,7 +17,7 @@ class ItemsCreateRequest extends AbstractFormRequest
         'flow_stage_id' => 'required|exists:flow_stages,uuid|uuid',
         // Optional on custom pipelines (leo4#1243): a card can have just a title and field values.
         'object_type' => 'required_with:object_id|nullable|string',
-        'object_id' => 'required_with:object_type|nullable',
+        'object_id' => 'required_with:object_type|nullable|uuid',
         'title' => 'required_without:object_id|nullable|string|max:255',
         'values' => 'sometimes|array',
         'values.*.flow_column_id' => 'required|uuid|exists:flow_columns,uuid',

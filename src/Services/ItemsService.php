@@ -60,8 +60,12 @@ class ItemsService extends AbstractItemsService
         $values = $data['values'] ?? [];
         unset($data['values']);
 
+        self::assertPipelineAccessible($data['flow_pipeline_id'] ?? null);
+        self::assertStageOfPipeline($data['flow_stage_id'] ?? null, $data['flow_pipeline_id'] ?? null);
+
         if (!empty($data['object_id']) && !empty($data['object_type']) && Str::isUuid($data['object_id'])) {
-            $data['object_id'] = self::resolveObjectId($data['object_type'], $data['object_id']);
+            // The card changes its object (probability, outcome, owner), so seeing the object is not enough.
+            $data['object_id'] = self::resolveObjectId($data['object_type'], $data['object_id'], 'update');
         }
 
         // A card without an object (leo4#1243): custom pipelines only, and it needs a title.
@@ -198,6 +202,17 @@ class ItemsService extends AbstractItemsService
         $newOwnerId = array_key_exists('iam_user_id', $data)
             ? (DatabaseHelper::uuidToId(Users::class, $data['iam_user_id']) ?: null)
             : $oldOwnerId;
+
+        // A card never sits in a stage of another pipeline, whether the stage, the pipeline or both change.
+        if (!empty($data['flow_pipeline_id'])) {
+            self::assertPipelineAccessible($data['flow_pipeline_id']);
+        }
+        if (!empty($data['flow_stage_id']) || !empty($data['flow_pipeline_id'])) {
+            self::assertStageOfPipeline(
+                $data['flow_stage_id'] ?? (int) $item->flow_stage_id,
+                $data['flow_pipeline_id'] ?? (int) $item->flow_pipeline_id
+            );
+        }
 
         if (array_key_exists('flow_stage_id', $data)) {
             $stage = Stages::withoutGlobalScopes()
@@ -352,6 +367,36 @@ class ItemsService extends AbstractItemsService
     public static function refColumn(mixed $ref): string
     {
         return is_int($ref) || (is_string($ref) && ctype_digit($ref)) ? 'id' : 'uuid';
+    }
+
+    /**
+     * A pipeline named by uuid (a request) must be one the caller can see. Integer ids come from system code.
+     */
+    private static function assertPipelineAccessible(mixed $pipelineRef): void
+    {
+        if (empty($pipelineRef) || self::refColumn($pipelineRef) === 'id' || UserHelper::bypassRolesCheck()) {
+            return;
+        }
+
+        if (!\NextDeveloper\Flow\Database\Models\Pipelines::where('uuid', $pipelineRef)->exists()) {
+            throw new NotAllowedException('Cannot find or access the pipeline.');
+        }
+    }
+
+    private static function assertStageOfPipeline(mixed $stageRef, mixed $pipelineRef): void
+    {
+        if (empty($stageRef) || empty($pipelineRef)) {
+            return;
+        }
+
+        $stage = Stages::withoutGlobalScopes()->where(self::refColumn($stageRef), $stageRef)->first();
+        $pipelineId = self::refColumn($pipelineRef) === 'id'
+            ? (int) $pipelineRef
+            : (int) \NextDeveloper\Flow\Database\Models\Pipelines::withoutGlobalScopes()->where('uuid', $pipelineRef)->value('id');
+
+        if (!$stage || (int) $stage->flow_pipeline_id !== $pipelineId) {
+            throw new NotAllowedException('This stage does not belong to the card\'s pipeline.');
+        }
     }
 
     /**
@@ -1714,7 +1759,7 @@ class ItemsService extends AbstractItemsService
      * into the integer primary key by routing through the full model class so that
      * authorization scopes are enforced and arbitrary table access is prevented.
      */
-    private static function resolveObjectId(string $objectType, string $uuid): int
+    private static function resolveObjectId(string $objectType, string $uuid, ?string $operation = null): int
     {
         $parts      = array_values(array_filter(explode('\\', $objectType)));
         $className  = array_pop($parts);
@@ -1731,6 +1776,10 @@ class ItemsService extends AbstractItemsService
                 'Cannot find or access the referenced object. ' .
                 'Check that the object exists and that you have permission to use it.'
             );
+        }
+
+        if ($operation && !UserHelper::can($operation, $object)) {
+            throw new NotAllowedException('You are not allowed to change the referenced object.');
         }
 
         return $object->id;
