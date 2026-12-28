@@ -45,7 +45,46 @@ class ItemValuesService extends AbstractItemValuesService
             throw new \NextDeveloper\Commons\Exceptions\NotAllowedException('This field does not belong to the card\'s pipeline.');
         }
 
+        self::assertCanChange($item);
+
         return self::saveValue($item, $column, $data['value'] ?? null);
+    }
+
+    /**
+     * Only the value can change: a value stays on its card and field. The caller must be allowed to change
+     * the card, and the value is checked against the column like on create. An empty value removes it.
+     */
+    public static function update($id, array $data)
+    {
+        $model = ItemValues::where('uuid', $id)->first();
+        $item = $model ? \NextDeveloper\Flow\Database\Models\Items::where('id', $model->flow_item_id)->first() : null;
+
+        if (!$item) {
+            throw new \NextDeveloper\Commons\Exceptions\NotAllowedException('You are not allowed to change this value.');
+        }
+
+        self::assertCanChange($item);
+
+        $column = \NextDeveloper\Flow\Database\Models\Columns::withoutGlobalScopes()->where('id', $model->flow_column_id)->first();
+
+        if (!$column
+            || (!empty($data['flow_item_id']) && $data['flow_item_id'] !== $item->uuid)
+            || (!empty($data['flow_column_id']) && $data['flow_column_id'] !== $column->uuid)) {
+            throw new \NextDeveloper\Commons\Exceptions\NotAllowedException('A value cannot be moved to another card or field.');
+        }
+
+        if (!array_key_exists('value', $data)) {
+            return $model;
+        }
+
+        return self::saveValue($item, $column, $data['value']) ?? $model;
+    }
+
+    private static function assertCanChange(\NextDeveloper\Flow\Database\Models\Items $item): void
+    {
+        if (!\NextDeveloper\IAM\Helpers\UserHelper::can('update', $item)) {
+            throw new \NextDeveloper\Commons\Exceptions\NotAllowedException('You are not allowed to change this card.');
+        }
     }
 
     public static function saveValue(\NextDeveloper\Flow\Database\Models\Items $item, \NextDeveloper\Flow\Database\Models\Columns $column, mixed $value): ?ItemValues
